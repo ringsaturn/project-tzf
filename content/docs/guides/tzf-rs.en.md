@@ -2,7 +2,7 @@
 date: '2025-07-21T14:19:40+09:00'
 description: Best practices and advanced usage patterns for the Rust implementation of tzf (v2).
 draft: false
-lastmod: '2026-09-14T00:00:00+09:00'
+lastmod: '2026-12-12T00:00:00+09:00'
 seo:
   description: Best practices for the Rust tzf-rs v2 crate — DefaultFinder and EmbeddedFinder, cargo features, GeoJSON export, and migrating from v1.
   noindex: false
@@ -21,7 +21,7 @@ cargo add tzf-rs
 
 tzf-rs 2.0 is protobuf-free. It reads the TZF embedded binary format (`.tzb`)
 published by [`ringsaturn/tzf-dist`](https://github.com/ringsaturn/tzf-dist);
-the default `bundled` feature carries the lite file (~4 MB) inside the crate.
+the default `bundled` feature carries the lite file (~3.5 MB) inside the crate.
 See [Embedded Binary Format]({{< relref "../reference/embedded-binary-format" >}})
 for the format itself.
 
@@ -29,23 +29,26 @@ for the format itself.
 
 | Type | Data | Peak RSS | Query (random city / edge city) |
 | --- | --- | ---: | ---: |
-| `DefaultFinder` | lite `.tzb` expanded into polygons, FUZZY fast path | ~47 MiB | 221 ns / 475 ns |
-| `EmbeddedFinder` | lite `.tzb` queried in place | ~10 MiB | 293 ns / 666 ns |
+| `DefaultFinder` | lite `.tzb` expanded into polygons, FUZZY fast path | ~40 MiB | 125 ns / 345 ns |
+| `EmbeddedFinder` | lite `.tzb` queried in place | ~9.5 MiB | 280 ns / 665 ns |
 
 Measured in the [tz-benchmark](https://github.com/ringsaturn/tz-benchmark)
-2026-09-14 snapshot on an Apple M3 Max against the `2026c` dataset, tzf-rs 2.1.1
-on tzf-dist `0.0.2026-c-tzb2`; the Rust runtime floor in that harness is 5.8 MiB.
+2026-12-12 snapshot on an Apple M3 Max against the `2026f` dataset, tzf-rs 2.3.1
+on tzf-dist `0.0.2026-f-fix1`; the Rust runtime floor in that harness is 5.8 MiB.
 tzf-rs 2.1 rewrote the `EmbeddedFinder` query walk (open-time validation, chunk
 block and endpoint-parity skipping, per-group latitude stripes, preindex probes
 limited to the zoom levels that carry keys) and moved to 64-point-chunk data;
 results are unchanged, and the edge-city figure was 4.78 µs on 2.0.0.
+tzf-rs 2.2 and 2.3 changed the FUZZY lookup of `DefaultFinder` from a hash
+probe per zoom level to a flat tile grid; its random-city figure was 221 ns in
+the 2026-09-14 snapshot of tzf-rs 2.1.1.
 
 `DefaultFinder::new()` opens in about 13 ms, `EmbeddedFinder::new()` in about
-2 ms. The counting allocator reports 0.2 MiB of heap retention for
+2 ms. The counting allocator reports 0.1 MiB of heap retention for
 `EmbeddedFinder`: its data is the `&'static` embedded slice, plus the open-time
 index of chunk skip blocks and latitude stripes (about 100 KB on lite).
 `EmbeddedFinder` applies to memory-constrained targets; its border-city lookups
-take about 1.4x the `DefaultFinder` time. [Choosing a Finder]({{< relref "choosing-a-finder" >}})
+take about 1.9x the `DefaultFinder` time. [Choosing a Finder]({{< relref "choosing-a-finder" >}})
 covers the remaining cases.
 
 ## Finder reuse
@@ -86,6 +89,11 @@ finder.data_version()          // -> &str, e.g. "2026c"
   preindex. It applies when a point may belong to more than one timezone; a
   point on a shared border belongs to every touching polygon.
 
+Since tzf-rs 2.3.0, `DefaultFinder` also has `get_tz_index(lng, lat)`, which
+returns `Option<usize>`: the position of the `get_tz_name` answer in
+`timezonenames()`. A batch caller resolves the names once and handles an index
+per point.
+
 ## Bring your own bytes
 
 ```rust
@@ -114,7 +122,7 @@ the `.tzb` profile only, and the M profile is read by the Go implementation.
 
 | Feature | Default | Effect |
 | --- | --- | --- |
-| `bundled` | yes | Embeds the lite `.tzb` from tzf-dist (~4 MB); enables `new()` |
+| `bundled` | yes | Embeds the lite `.tzb` from tzf-dist (~3.5 MB); enables `new()` |
 | `clap` | yes | Builds the `tzf` CLI binary |
 | `full` | no | Git-only full-precision `.tzb` (~14 MB); enables `new_full()` |
 | `export-geojson` | no | GeoJSON export methods |

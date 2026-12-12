@@ -2,7 +2,7 @@
 date: '2026-09-10T00:00:00+09:00'
 description: TZF 嵌入式二进制格式参考：.tzb 与 .tzm 文件的布局、profile、区段类型及查询语义。
 draft: false
-lastmod: '2026-09-14T00:00:00+09:00'
+lastmod: '2026-12-12T00:00:00+09:00'
 seo:
   description: TZF 嵌入式二进制格式：文件头、区段表、CRC 校验尾、E 与 M 两种 profile、区段类型 1 到 14，以及复现 tzf 查询结果所需的规则。
   noindex: false
@@ -416,8 +416,8 @@ max_lng < x
 
 | 文件 | Profile | 体积 | 对应的查找器 |
 | --- | --- | ---: | --- |
-| `lite.tzb` | E | 3,973,696 B（~4 MB） | Go `NewEmbeddedFinder`、Rust `EmbeddedFinder` / `DefaultFinder`、tzfpy |
-| `lite.tzm` | M | 10,180,180 B（~10 MB） | Go `NewDefaultFinder` |
-| `full.tzb` | E | 13,765,490 B（~14 MB） | Go `NewFullFinder`、Rust `DefaultFinder::new_full` |
+| `lite.tzb` | E | 3,539,705 B（~3.5 MB） | Go `NewEmbeddedFinder`、Rust `EmbeddedFinder` / `DefaultFinder`、tzfpy |
+| `lite.tzm` | M | 8,975,956 B（~9 MB） | Go `NewDefaultFinder` |
+| `full.tzb` | E | 14,174,065 B（~14 MB） | Go `NewFullFinder`、Rust `DefaultFinder::new_full` |
 
-三个文件都带有 FUZZY 区段，并携带相同的 `data_version`。仓库不分发 `full.tzm`，需要时用 `cmd/tzb2tzm` 在本地生成。
+表中体积为 tzf-dist `v0.0.2026-f-fix1` 的数值（`2026f` 数据，64 点 chunk）。三个文件都带有 FUZZY 区段，并携带相同的 `data_version`。仓库不分发 `full.tzm`，需要时用 `cmd/tzb2tzm` 在本地生成。

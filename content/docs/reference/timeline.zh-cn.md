@@ -2,7 +2,7 @@
 date: '2025-07-21T10:52:43+09:00'
 description: 'Project tzf 开发历史 - 从最初的 Go 实现到 2026 年的 v2 发布。'
 draft: false
-lastmod: '2026-09-14T00:00:00+09:00'
+lastmod: '2026-12-12T00:00:00+09:00'
 seo:
   description: 'Project tzf 的开发时间线 - 从 2022 年首个 Go 版本到 2026 年移除 protobuf 的 v2 发布。'
   noindex: false
@@ -128,3 +128,19 @@ tzf（Go）、tzf-rs（Rust）和 tzfpy（Python）发布 v2。tzf-dist 于 2026
 ### 2026-09-14
 
 tzf-dist `v0.0.2026-c-tzb2`：同一份 `2026c` 边界数据，`.tzb` 工件改为按 64 点而非 256 点 chunk 编码（`topo2embed -chunk 64`，现为编码器默认值）。格式不变；`lite.tzb` 为 4.18 MB，`full.tzb` 为 15.26 MB。tzf v2.1.1 与 tzf-rs 2.1.1（两者都另有内容相同的 2.1.0 tag）要求该版本，并重写了原地查询遍历：校验移到打开时，不可能包含查询点的 chunk 块和 group 按包围盒和端点跳过，预索引探测只访问带键的缩放级别；tzf-rs 还在打开时构建每个 group 的纬度条带。结果不变。在 2026-09-14 的 tz-benchmark 快照中，Go `NewEmbeddedFinder` 的边界城市 p50 从 8,959 ns 降到 1,000 ns，Rust `EmbeddedFinder` 的边界城市平均值从 4,779.81 ns 降到 666.11 ns；原地查找器现在保留一个小型的打开时索引（Go 约 30 KB，Rust 常驻 0.2 MiB），而非不足 1 KB。tzfpy 2.1.0b2 是基于 tzf-rs 2.1.1 的预发布版：lite wheel 发布到 TestPyPI 和 GitHub Releases，实验性的 `+full` wheel（tzf-rs `EmbeddedFinder` 原地查询 `full.tzb`）发布到 tzfpy 自有索引；其边界城市中位延迟从 6,250 ns 降到 1,167 ns。PyPI 仍为 tzfpy 2.0.0；tzf-wasm 和 tzf-swift 仍为 2.0.0。
+
+### 2026-09-17 至 2026-11-01
+
+跟随上游的三次数据发布：tzf-dist `v0.0.2026-d`（2026-09-17）、`v0.0.2026-e`（2026-10-11）和 `v0.0.2026-f`（2026-11-01）。tzf（v2.1.2、v2.1.3、v2.1.4）、tzf-rs（2.1.2、2.1.3、2.1.4）和 tzfpy（2.1.0、2.1.1、2.1.2）均在同日跟进。tzfpy 2.1.0 是 PyPI 上第一个 2.1 稳定版。tzf-wasm 2.0.1、2.0.2 与 tzf-swift 2.0.1、2.0.2 分别携带 `2026e` 和 `2026f`。
+
+### 2026-11-02
+
+tzf v2.2.0（2026-11-01）和 v2.3.0，以及同日发布的 tzf-rs 2.2.0 和 2.3.0，修改了除原地查找器（Go 的 `NewEmbeddedFinder`、Rust 的 `EmbeddedFinder`）之外各查找器的 FUZZY 查询。2.2.0 只探测查询点所在 1° 格子中存在的缩放级别。2.3.0 把每个缩放级别一次的哈希表查找换成扁平瓦片网格：一个稠密的根数组，其下每两个缩放级别为一层，每层由 4×4 子节点组成的块构成，一次查询读取一次根节点，再在每一层读取一次。查询结果不变。tzf-rs 2.3.0 还新增 `DefaultFinder::get_tz_index`，返回结果在 `timezonenames()` 中的位置。tzf-swift 2.0.3 于 2026-11-30 移植了该网格。
+
+### 2026-12-11
+
+tzf [#230](https://github.com/ringsaturn/tzf/pull/230)、[#231](https://github.com/ringsaturn/tzf/pull/231) 和 [#232](https://github.com/ringsaturn/tzf/pull/232) 修改了数据管线，查询代码没有变化。简化器依据 Saalfeld (1999) 用其他边界的顶点检验每条弦，使距离很近但不共享的边界在简化后保持不相交。被三个或更多环共用的边界（例如 Asia/Urumqi 的边界）只简化一次、只存储一份。新增的 `cmd/checkcoverage` 以多边形形式报告不被任何多边形覆盖的区域和被多个多边形覆盖的区域；仍有未覆盖区域时，数据构建失败。
+
+tzf-dist `v0.0.2026-f-fix1` 是用该管线构建的 `2026f` 数据。`v0.0.2026-f` 的 `lite.tzb` 中有 63 个区域（共 308,604 m²）、`full.tzb` 中有 49 个区域（共 276,281 m²）不在任何多边形内，最大的一个为 149,547 m²，位于 7.5°W 69.35°S；新构建中没有这样的区域。`lite.tzb` 从 4,103,666 字节减到 3,539,705 字节，`lite.tzm` 从 10,296,372 字节减到 8,975,956 字节，`full.tzb` 从 15,409,489 字节减到 14,174,065 字节。`data_version` 仍为 `2026f`。在球面上均匀抽取的 2,000,000 个点上，lite 和 full 数据在两次构建中返回相同的时区。
+
+tzf v2.3.1、tzf-rs 2.3.1 和 tzf-wasm 2.0.3 同日换用该数据。tzf-rs 2.3.1 导出 GeoJSON 坐标时不再经过 `f32` 收窄。tzfpy 2.2.0 是第一个基于 tzf-rs 2.3 的稳定版，新增 `get_tz_batch`，要求 Python 3.11 或更高版本。tzf-swift 仍为 2.0.3，使用 `v0.0.2026-f`。在 2026-12-12 的 tz-benchmark 快照中，与测量 2.1.4 各版本的 2026-11-01 快照相比，Go `NewDefaultFinder` 世界城市的 p50 从 208 ns 降到 84 ns，Rust `DefaultFinder` 随机城市的平均值从 225.62 ns 降到 124.60 ns，tzfpy 的中位延迟从 666 ns 降到 500 ns。该快照同时包含 2.3.0 的网格和新数据两项改动。

@@ -2,7 +2,7 @@
 date: '2025-07-21T12:06:56+09:00'
 description: Best practices and integration patterns for tzfpy 2.0 — API surface, datetime conversion, batch processing, GeoJSON export, and web APIs.
 draft: false
-lastmod: '2026-09-14T00:00:00+09:00'
+lastmod: '2026-12-12T00:00:00+09:00'
 seo:
   description: tzfpy 2.0 best practices — the six module functions, datetime conversion, batch processing with Pandas/Polars/NumPy, GeoJSON export, and FastAPI integration.
   noindex: false
@@ -17,14 +17,16 @@ tzfpy returns an IANA timezone name string. This section shows how to use that n
 
 ## The API surface
 
-tzfpy 2.0 is a [PyO3](https://pyo3.rs/) binding over tzf-rs 2.0, which reads the
-`.tzb` embedded binary format. The public surface is six module-level functions
-over one process-global finder; there is no class to construct:
+tzfpy 2 is a [PyO3](https://pyo3.rs/) binding over tzf-rs 2, which reads the
+`.tzb` embedded binary format; tzfpy 2.2.0 binds tzf-rs 2.3.1. The public
+surface is seven module-level functions over one process-global finder; there
+is no class to construct:
 
 ```python
 from tzfpy import (
     get_tz,                  # (lng, lat) -> str        first match, fuzzy-first
     get_tzs,                 # (lng, lat) -> list[str]  every match, polygon-exact
+    get_tz_batch,            # (lngs, lats) -> list[str]  get_tz for every pair, since 2.2.0
     timezonenames,           # () -> list[str]
     data_version,            # () -> str, e.g. "2026c"
     get_tz_polygon_geojson,  # (name) -> str  boundary polygons as GeoJSON
@@ -42,7 +44,8 @@ from tzfpy import (
 The finder is built lazily on first use. A call such as `_ = get_tz(0, 0)` during
 application startup moves that cost out of the first request.
 
-Requires Python 3.10 or newer; wheels are `abi3` from 3.10 up.
+tzfpy 2.2 requires Python 3.11 or newer; wheels are `abi3` from 3.11 up.
+tzfpy 2.1.x is the last line that supports Python 3.10.
 
 ### Which query to call
 
@@ -56,13 +59,15 @@ truncated list. A point on a shared border belongs to every touching polygon.
 
 The wheel on PyPI exposes the lite dataset through a single default finder; the
 in-place low-memory finder over the lite dataset is available in Go and Rust.
-Full-precision lookups ship as experimental `+full` wheels, published only to
-tzfpy's own index and GitHub Releases from pre-release tags (2.1.0b1 and
-2.1.0b2 so far), never to PyPI:
+Full-precision lookups ship as experimental `+full` wheels, published to
+tzfpy's own index and GitHub Releases for every tagged release, never to PyPI:
 
 ```bash
-pip install --pre tzfpy --index-url https://ringsaturn.github.io/tzfpy/full/simple/
+pip install tzfpy --index-url https://ringsaturn.github.io/tzfpy/full/simple/
 ```
+
+pip and uv take the newest stable `+full` wheel by default; `--pre` takes a
+newer pre-release.
 
 The `+full` build runs tzf-rs's `EmbeddedFinder` over `full.tzb`, so it holds
 less memory than the lite wheel and answers border points from the unsimplified
@@ -159,6 +164,25 @@ Output:
 ## Batch processing with data frames
 
 For bulk coordinate-to-timezone conversion, use vectorized operations rather than row-by-row loops.
+
+### `get_tz_batch`
+
+Since tzfpy 2.2.0, `get_tz_batch(lngs, lats)` returns `get_tz` for every
+`(lngs[i], lats[i])` pair and runs the lookups with the GIL released. It
+accepts float64 buffers (a numpy `float64` array, `array.array("d")`) or plain
+sequences of floats, and raises `ValueError` when the two lengths differ.
+numpy is not a dependency.
+
+```python
+>>> from tzfpy import get_tz_batch
+>>> get_tz_batch([116.3883, 2.3522], [39.9289, 48.8566])
+['Asia/Shanghai', 'Europe/Paris']
+```
+
+On 100,000 world cities with the lite wheel (measured by the maintainer on an
+Apple M-series machine), a Python loop over `get_tz` costs about 190 ns per
+point, `get_tz_batch` about 120 ns with lists and about 105 ns with numpy
+arrays. The examples below predate `get_tz_batch` and call `get_tz` per row.
 
 ### Pandas + NumPy
 
@@ -275,6 +299,11 @@ returns the timezone's boundaries. `get_tz_index_geojson` returns the bounding
 rectangles of the FUZZY preindex tiles that name it: the area where `get_tz`
 answers from the preindex without falling back to point-in-polygon.
 
+Since tzfpy 2.2.0, `get_tz_polygon_geojson` returns the coordinates the lookups
+test against, which are the stored values on a 1e-5° grid. Earlier releases
+narrowed them through `f32`, so almost every exported vertex differs between
+the two, by up to about 0.56 m on the lite data.
+
 ```python
 from tzfpy import get_tz, get_tz_index_geojson, get_tz_polygon_geojson
 
@@ -305,10 +334,10 @@ The four query functions are unchanged.
 What changed underneath: dropping protobuf took the wheel from 4.31 MB to
 2.76 MB and finder initialization from 68 ms to 15 ms, with query latency
 unchanged (measured by the maintainer on the v2 switchover commit).
-In the [tz-benchmark](https://github.com/ringsaturn/tz-benchmark) 2026-09-14
-snapshot on an Apple M3 Max (tzfpy 2.1.0b2), the lite wheel's resident set after
-load is 60.2 MiB against an interpreter floor of 22.4 MiB, and its median
-random-city lookup is 625 ns; the `+full` wheel reports 38.2 MiB and 667 ns.
+In the [tz-benchmark](https://github.com/ringsaturn/tz-benchmark) 2026-12-12
+snapshot on an Apple M3 Max (tzfpy 2.2.0), the lite wheel's resident set after
+load is 56.2 MiB against an interpreter floor of 22.4 MiB, and its median
+random-city lookup is 500 ns; the `+full` wheel reports 37.3 MiB and 667 ns.
 
 The v1 line (tzfpy 1.3.x) remains available and is frozen at its last data
 release, because tzf-dist stops publishing the protobuf artifacts once the v2 set

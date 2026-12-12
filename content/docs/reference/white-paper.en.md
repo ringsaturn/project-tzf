@@ -2,7 +2,7 @@
 date: '2025-07-21T14:20:56+09:00'
 description: How tzf achieves high-performance timezone lookup — topology-aware simplification, shared-edge deduplication, Polyline encoding, tile-based indexing, YStripes, and 1°×1° grid index.
 draft: false
-lastmod: '2026-11-17T00:00:00+09:00'
+lastmod: '2026-12-12T00:00:00+09:00'
 seo:
   description: 'How tzf achieves fast timezone lookup: topology-aware simplification, shared-edge deduplication, Polyline encoding, tile-based indexing, YStripes index, and 1°×1° grid index.'
   noindex: false
@@ -95,16 +95,17 @@ section rather than a separate file:
 
 | File | Profile | Size | Contents |
 | --- | --- | ---: | --- |
-| `lite.tzb` | E | ~4 MB | Topology-simplified geometry, GRID, FUZZY |
-| `lite.tzm` | M | ~10 MB | The same data with geometry in the query-time layout |
-| `full.tzb` | E | ~15 MB | Full-precision geometry, GRID, FUZZY |
+| `lite.tzb` | E | ~3.5 MB | Topology-simplified geometry, GRID, FUZZY |
+| `lite.tzm` | M | ~9 MB | The same data with geometry in the query-time layout |
+| `full.tzb` | E | ~14 MB | Full-precision geometry, GRID, FUZZY |
 
 The full-precision dataset shrank from ~96 MB in the raw representation to
 13.77 MB at 256-point chunks (15.26 MB at the 64-point chunks shipped since
-`v0.0.2026-c-tzb2`), which is within the size tzf-rs can carry as an optional
+`v0.0.2026-c-tzb2`, both on `2026c`), which is within the size tzf-rs can carry as an optional
 Cargo feature rather than requiring a manual file download.
 
 These files are distributed via [`ringsaturn/tzf-dist`](https://github.com/ringsaturn/tzf-dist).
+The sizes in the table are those of `v0.0.2026-f-fix1`.
 The container layout is documented in
 [Embedded Binary Format]({{< relref "embedded-binary-format" >}}).
 
@@ -187,8 +188,29 @@ This topology-aware approach was completed in Spring 2026. Its implementation
 is documented in
 [`internal/topology/README.md`](https://github.com/ringsaturn/tzf/blob/v1.1.0/internal/topology/README.md).
 
-**Result**: 86% point reduction (8 M → 1.09 M points) with topologically
-consistent shared boundaries — no gaps, no unintended overlaps.
+**Result**: 86% point reduction (8 M → 1.09 M points). The two rings along a
+shared boundary keep the same vertices after simplification.
+
+Boundaries that run close together without being shared are still simplified
+one at a time. An example is the border rivers that Germany and Luxembourg
+hold jointly: each zone's polygon extends to the far bank, so the two
+boundaries are a river width apart. Two such lines can cross after
+simplification, and the strip between the crossings is then covered by
+neither zone (21,899 m² near 6.13°E 50.03°N in the lite data of TBB 2026f).
+Since [tzf#230](https://github.com/ringsaturn/tzf/pull/230) the simplifier adds a test to the stopping condition of
+RDP, after Saalfeld (1999),
+[Topologically Consistent Line Simplification with the Douglas-Peucker Algorithm](https://doi.org/10.1559/152304099782424901),
+_Cartography and Geographic Information Science_ 26(1), 7–18: a chord is
+accepted only if no other source vertex lies between the chord and the
+stretch of boundary it replaces. The paper assumes input that has been
+topologically edited. The timezone data is assembled from OpenStreetMap
+boundaries without that guarantee, and the implementation differs from the
+paper in several places, listed in
+[`internal/topology/README.md`](https://github.com/ringsaturn/tzf/blob/main/internal/topology/README.md#differences-from-saalfeld-1999).
+
+Since that change, `checkcoverage`, a tool added in the same pull request,
+finds no area outside every polygon in the `lite.tzb` and `full.tzb` built
+from TBB 2026b to 2026f.
 
 ### Stage 2 — Shared-edge deduplication
 

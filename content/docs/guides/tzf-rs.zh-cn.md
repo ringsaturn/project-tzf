@@ -2,7 +2,7 @@
 date: '2025-07-21T14:19:40+09:00'
 description: Rust 版 tzf（v2）的最佳实践和高级用法模式。
 draft: false
-lastmod: '2026-09-14T00:00:00+09:00'
+lastmod: '2026-12-12T00:00:00+09:00'
 seo:
   description: Rust tzf-rs v2 crate 的最佳实践：DefaultFinder 与 EmbeddedFinder、cargo feature、GeoJSON 导出，以及从 v1 迁移。
   noindex: false
@@ -19,18 +19,18 @@ weight: 3
 cargo add tzf-rs
 ```
 
-tzf-rs 2.0 不再使用 protobuf。它读取由 [`ringsaturn/tzf-dist`](https://github.com/ringsaturn/tzf-dist) 发布的 TZF 嵌入式二进制格式（`.tzb`）；默认的 `bundled` feature 把 lite 文件（~4 MB）携带在 crate 内。格式本身参见[嵌入式二进制格式]({{< relref "../reference/embedded-binary-format" >}})。
+tzf-rs 2.0 不再使用 protobuf。它读取由 [`ringsaturn/tzf-dist`](https://github.com/ringsaturn/tzf-dist) 发布的 TZF 嵌入式二进制格式（`.tzb`）；默认的 `bundled` feature 把 lite 文件（~3.5 MB）携带在 crate 内。格式本身参见[嵌入式二进制格式]({{< relref "../reference/embedded-binary-format" >}})。
 
 ## 两个查找器
 
 | 类型 | 数据 | 峰值 RSS | 查询（随机城市 / 边界城市） |
 | --- | --- | ---: | ---: |
-| `DefaultFinder` | lite `.tzb` 展开为多边形，带 FUZZY 快速路径 | ~47 MiB | 221 ns / 475 ns |
-| `EmbeddedFinder` | lite `.tzb` 原地查询 | ~10 MiB | 293 ns / 666 ns |
+| `DefaultFinder` | lite `.tzb` 展开为多边形，带 FUZZY 快速路径 | ~40 MiB | 125 ns / 345 ns |
+| `EmbeddedFinder` | lite `.tzb` 原地查询 | ~9.5 MiB | 280 ns / 665 ns |
 
-数据来自 [tz-benchmark](https://github.com/ringsaturn/tz-benchmark) 的 2026-09-14 快照，在 Apple M3 Max 上针对 `2026c` 数据集测得，对象为 tzf-dist `0.0.2026-c-tzb2` 上的 tzf-rs 2.1.1；该测试环境中 Rust 运行时的基线为 5.8 MiB。tzf-rs 2.1 重写了 `EmbeddedFinder` 的查询遍历（打开时校验、按 chunk 块和端点奇偶跳过、每个 group 的纬度条带、只探测带键的预索引缩放级别），并切换到 64 点 chunk 的数据；结果不变，边界城市一项在 2.0.0 上为 4.78 µs。
+数据来自 [tz-benchmark](https://github.com/ringsaturn/tz-benchmark) 的 2026-12-12 快照，在 Apple M3 Max 上针对 `2026f` 数据集测得，对象为 tzf-dist `0.0.2026-f-fix1` 上的 tzf-rs 2.3.1；该测试环境中 Rust 运行时的基线为 5.8 MiB。tzf-rs 2.1 重写了 `EmbeddedFinder` 的查询遍历（打开时校验、按 chunk 块和端点奇偶跳过、每个 group 的纬度条带、只探测带键的预索引缩放级别），并切换到 64 点 chunk 的数据；结果不变，边界城市一项在 2.0.0 上为 4.78 µs。tzf-rs 2.2 和 2.3 把 `DefaultFinder` 的 FUZZY 查询从每个缩放级别一次的哈希查找改为扁平瓦片网格；在测量 tzf-rs 2.1.1 的 2026-09-14 快照中，其随机城市一项为 221 ns。
 
-`DefaultFinder::new()` 约需 13 ms 打开，`EmbeddedFinder::new()` 约需 2 ms。计数型分配器记录到 `EmbeddedFinder` 保留 0.2 MiB 堆内存：其数据是 `&'static` 的嵌入切片，另加打开时构建的 chunk 跳过块和纬度条带索引（lite 上约 100 KB）。`EmbeddedFinder` 适用于内存受限目标，其边界城市查询耗时约为 `DefaultFinder` 的 1.4 倍。其余场景参见[选择查找器]({{< relref "choosing-a-finder" >}})。
+`DefaultFinder::new()` 约需 13 ms 打开，`EmbeddedFinder::new()` 约需 2 ms。计数型分配器记录到 `EmbeddedFinder` 保留 0.1 MiB 堆内存：其数据是 `&'static` 的嵌入切片，另加打开时构建的 chunk 跳过块和纬度条带索引（lite 上约 100 KB）。`EmbeddedFinder` 适用于内存受限目标，其边界城市查询耗时约为 `DefaultFinder` 的 1.9 倍。其余场景参见[选择查找器]({{< relref "choosing-a-finder" >}})。
 
 ## 复用查找器
 
@@ -65,6 +65,8 @@ finder.data_version()          // -> &str，例如 "2026c"
 - `get_tz_name` 预索引优先：FUZZY 瓦片预索引可以在不做点在多边形内判定的情况下回答大部分查询。
 - `get_tz_names` 在两个查找器中都走多边形精确路径，不查询预索引。它适用于点可能属于多个时区的场景；共享边界上的点属于所有与之相接的多边形。
 
+自 tzf-rs 2.3.0 起，`DefaultFinder` 还提供 `get_tz_index(lng, lat)`，返回 `Option<usize>`，即 `get_tz_name` 的结果在 `timezonenames()` 中的位置。批量调用方只需解析一次名称，之后每个点处理一个索引。
+
 ## 使用自行提供的字节
 
 ```rust
@@ -87,7 +89,7 @@ let finder = EmbeddedFinder::from_tzb(DATA)?;   // 不复制；查询时原地�
 
 | Feature | 默认 | 作用 |
 | --- | --- | --- |
-| `bundled` | 是 | 嵌入 tzf-dist 的 lite `.tzb`（~4 MB），启用 `new()` |
+| `bundled` | 是 | 嵌入 tzf-dist 的 lite `.tzb`（~3.5 MB），启用 `new()` |
 | `clap` | 是 | 构建 `tzf` 命令行程序 |
 | `full` | 否 | 仅 git 提供的完整精度 `.tzb`（~14 MB），启用 `new_full()` |
 | `export-geojson` | 否 | GeoJSON 导出方法 |

@@ -2,7 +2,7 @@
 date: '2025-07-21T21:09:40+09:00'
 description: Reference of project-specific terms and concepts in the tzf ecosystem.
 draft: false
-lastmod: '2026-09-14T00:00:00+09:00'
+lastmod: '2026-12-12T00:00:00+09:00'
 seo:
   description: 'Reference of tzf-specific terms: finders, the .tzb and .tzm file formats, FUZZY preindex, E and M profiles, in-place and expanded loading, polygon simplification, tile indexing, and YStripes.'
   noindex: false
@@ -133,8 +133,8 @@ carrying a FUZZY section and the same `data_version`:
 
 | File | Profile | Size | Purpose |
 | --- | --- | --- | --- |
-| `lite.tzb` | E | ~4 MB | Topology-simplified data; the crates.io and PyPI payload |
-| `lite.tzm` | M | ~10 MB | Memory image of the same data, read by Go `NewDefaultFinder` |
+| `lite.tzb` | E | ~3.5 MB | Topology-simplified data; the crates.io and PyPI payload |
+| `lite.tzm` | M | ~9 MB | Memory image of the same data, read by Go `NewDefaultFinder` |
 | `full.tzb` | E | ~14 MB | Full-precision data; git-only in the Rust crate |
 
 `full.tzm` is not published: expanding the full dataset into the M layout
@@ -177,6 +177,12 @@ Shared edges between adjacent polygons are detected first, simplified once, then
 into both polygons — preventing simplification from creating new gaps or overlaps.
 Introduced in tzf v1.1.0 (Spring 2026). Implementation details:
 [`internal/topology/README.md`](https://github.com/ringsaturn/tzf/blob/v1.1.0/internal/topology/README.md).
+
+Since [tzf#230](https://github.com/ringsaturn/tzf/pull/230) the simplifier also tests each chord against the
+vertices of the other boundaries, after Saalfeld (1999),
+[Topologically Consistent Line Simplification with the Douglas-Peucker Algorithm](https://doi.org/10.1559/152304099782424901).
+Boundaries that are close together without being shared then stay apart after
+simplification.
 
 ### Tile-Based Indexing {#tile-indexing}
 

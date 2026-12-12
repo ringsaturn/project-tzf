@@ -2,7 +2,7 @@
 date: '2025-07-21T21:09:40+09:00'
 description: tzf 生态系统中项目特定术语和概念的参考。
 draft: false
-lastmod: '2026-09-14T00:00:00+09:00'
+lastmod: '2026-12-12T00:00:00+09:00'
 seo:
   description: tzf 特定术语参考：查找器、.tzb 与 .tzm 文件格式、FUZZY 预索引、E 与 M profile、原地与展开加载、多边形简化、瓦片索引及 YStripes。
   noindex: false
@@ -97,8 +97,8 @@ M profile 的 TZF 嵌入式二进制文件：同一份数据，几何数据以�
 
 | 文件 | Profile | 大小 | 用途 |
 | --- | --- | --- | --- |
-| `lite.tzb` | E | 约 4 MB | 拓扑简化数据；crates.io 与 PyPI 分发的内容 |
-| `lite.tzm` | M | 约 10 MB | 同一份数据的内存镜像，由 Go `NewDefaultFinder` 读取 |
+| `lite.tzb` | E | 约 3.5 MB | 拓扑简化数据；crates.io 与 PyPI 分发的内容 |
+| `lite.tzm` | M | 约 9 MB | 同一份数据的内存镜像，由 Go `NewDefaultFinder` 读取 |
 | `full.tzb` | E | 约 14 MB | 完整精度数据；在 Rust crate 中仅由 git 提供 |
 
 `full.tzm` 不做发布：把完整数据集按 M 布局展开约为 67 MB。
@@ -137,6 +137,10 @@ M profile 的 TZF 嵌入式二进制文件：同一份数据，几何数据以�
 两个多边形，防止简化过程产生新的间隙或重叠。
 在 tzf v1.1.0（2026 年春季）中引入。实现细节：
 [`internal/topology/README.md`](https://github.com/ringsaturn/tzf/blob/v1.1.0/internal/topology/README.md)。
+
+自 [tzf#230](https://github.com/ringsaturn/tzf/pull/230) 起，简化器还依据 Saalfeld (1999)
+[Topologically Consistent Line Simplification with the Douglas-Peucker Algorithm](https://doi.org/10.1559/152304099782424901)，
+用其他边界的顶点检验每条弦，使距离很近但不共享的边界在简化后保持不相交。
 
 ### 瓦片索引 {#tile-indexing}
 

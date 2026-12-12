@@ -2,7 +2,7 @@
 date: '2025-07-19T11:07:00+09:00'
 description: Frequently asked questions about Project tzf — accuracy, memory, coordinate order, and more.
 draft: false
-lastmod: '2026-09-14T00:00:00+09:00'
+lastmod: '2026-12-12T00:00:00+09:00'
 seo:
   description: Frequently asked questions about Project tzf — accuracy, memory usage, coordinate order, and data updates.
   noindex: false
@@ -38,12 +38,12 @@ For 100% accurate lookups, use the full dataset:
 
 - **Go**: `tzf.NewFullFinder()`
 - **Rust**: enable the git-only `full` feature with `default-features = false` (see [Getting Started]({{< relref "getting-started#rust" >}}))
-- **Python/tzfpy**: the experimental `+full` pre-release wheels from tzfpy's own index (`pip install --pre tzfpy --index-url https://ringsaturn.github.io/tzfpy/full/simple/`); the PyPI wheel carries the lite dataset only
+- **Python/tzfpy**: the experimental `+full` wheels from tzfpy's own index (`pip install tzfpy --index-url https://ringsaturn.github.io/tzfpy/full/simple/`); the PyPI wheel carries the lite dataset only
 
-In the [tz-benchmark](https://github.com/ringsaturn/tz-benchmark) 2026-09-14
-snapshot, the lite finders disagreed with full-precision ground truth on 1 of
-154,694 world cities (0.0006%), and that single disagreement resolves to the
-same UTC offset.
+In the [tz-benchmark](https://github.com/ringsaturn/tz-benchmark) 2026-12-12
+snapshot, the lite finders disagreed with full-precision ground truth on 2 of
+170,540 world cities (0.0012%), and one of the two resolves to the same UTC
+offset.
 
 ## How much memory does tzf use?
 
@@ -55,19 +55,20 @@ for reuse. So the steady-state data a finder retains is several times smaller
 than the high-water mark reached while loading.
 
 The figures below are from the
-[2026-09-14 benchmark snapshot](https://github.com/ringsaturn/tz-benchmark/tree/main/snapshot),
-measured on an Apple M3 Max against the `2026c` dataset. Each candidate runs in
+[2026-12-12 benchmark snapshot](https://github.com/ringsaturn/tz-benchmark/tree/main/snapshot),
+measured on an Apple M3 Max against the `2026f` dataset (tzf v2.3.1, tzf-rs
+2.3.1, tzfpy 2.2.0). Each candidate runs in
 an isolated child process.
 
 | Implementation | Finder | Init peak | Live | RSS after load |
 | -------------- | ------ | --------: | ---: | -------------: |
-| Go | `NewDefaultFinder` (lite `.tzm`) | 41.5 MiB | 13.1 MiB | 41.5 MiB |
+| Go | `NewDefaultFinder` (lite `.tzm`) | 41.5 MiB | 11.2 MiB | 41.5 MiB |
 | Go | `NewEmbeddedFinder` (lite `.tzb` in place) | 9.2 MiB | 0.3 MiB | 9.6 MiB |
-| Go | `NewFullFinder` (full `.tzb`) | 315.5 MiB | 147.0 MiB | 315.5 MiB |
-| Rust | `DefaultFinder` | 46.6 MiB | 22.8 MiB | 46.5 MiB |
-| Rust | `EmbeddedFinder` | 10.3 MiB | 0.2 MiB | 10.4 MiB |
-| Python | tzfpy (lite, default finder) | 60.3 MiB | n/a | 60.2 MiB |
-| Python | tzfpy `+full` (pre-release, in place) | 38.2 MiB | n/a | 38.2 MiB |
+| Go | `NewFullFinder` (full `.tzb`) | 254.4 MiB | 147.8 MiB | 254.4 MiB |
+| Rust | `DefaultFinder` | 40.1 MiB | 17.3 MiB | 40.1 MiB |
+| Rust | `EmbeddedFinder` | 9.5 MiB | 0.1 MiB | 9.6 MiB |
+| Python | tzfpy (lite, default finder) | 56.2 MiB | n/a | 56.2 MiB |
+| Python | tzfpy `+full` (in place) | 37.3 MiB | n/a | 37.3 MiB |
 
 - **Init peak** is the high-water mark (`ru_maxrss`) reached while loading. This
   is what a container memory limit has to accommodate, or the process is killed
@@ -77,7 +78,7 @@ an isolated child process.
   global allocator). It is `n/a` for Python, whose data lives outside the Python
   heap. Rust's `EmbeddedFinder` shows ~0 because its data is the `'static`
   embedded slice, not heap.
-- The runtime floors in the same harness are 4.7 MiB for Go, 5.8 MiB for Rust,
+- The runtime floors in the same harness are 5.5 MiB for Go, 5.8 MiB for Rust,
   and 22.4 MiB for the Python interpreter — subtract them before comparing
   across languages.
 

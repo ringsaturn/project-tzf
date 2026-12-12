@@ -2,7 +2,7 @@
 date: '2026-09-10T00:00:00+09:00'
 description: TZF 埋め込みバイナリ形式のリファレンス：.tzb と .tzm のファイルレイアウト、プロファイル、セクション種別、検索の意味論。
 draft: false
-lastmod: '2026-09-14T00:00:00+09:00'
+lastmod: '2026-12-12T00:00:00+09:00'
 seo:
   description: 'TZF 埋め込みバイナリ形式 - ヘッダ、セクションテーブル、CRC フッタ、E と M のプロファイル、セクション種別 1 から 14、tzf の検索結果を再現するための規則。'
   noindex: false
@@ -416,8 +416,8 @@ max_lng < x
 
 | ファイル | プロファイル | サイズ | 対応する Finder |
 | --- | --- | ---: | --- |
-| `lite.tzb` | E | 3,973,696 B（約 4 MB） | Go の `NewEmbeddedFinder`、Rust の `EmbeddedFinder` / `DefaultFinder`、tzfpy |
-| `lite.tzm` | M | 10,180,180 B（約 10 MB） | Go の `NewDefaultFinder` |
-| `full.tzb` | E | 13,765,490 B（約 14 MB） | Go の `NewFullFinder`、Rust の `DefaultFinder::new_full` |
+| `lite.tzb` | E | 3,539,705 B（約 3.5 MB） | Go の `NewEmbeddedFinder`、Rust の `EmbeddedFinder` / `DefaultFinder`、tzfpy |
+| `lite.tzm` | M | 8,975,956 B（約 9 MB） | Go の `NewDefaultFinder` |
+| `full.tzb` | E | 14,174,065 B（約 14 MB） | Go の `NewFullFinder`、Rust の `DefaultFinder::new_full` |
 
-3 つとも FUZZY セクションと同じ `data_version` を持ちます。`full.tzm` は公開されていません。必要な場合は `cmd/tzb2tzm` でローカルに生成します。
+表のサイズは tzf-dist `v0.0.2026-f-fix1`（`2026f` データ、64 点チャンク）のものです。3 つとも FUZZY セクションと同じ `data_version` を持ちます。`full.tzm` は公開されていません。必要な場合は `cmd/tzb2tzm` でローカルに生成します。

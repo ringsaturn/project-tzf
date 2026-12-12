@@ -2,7 +2,7 @@
 date: '2025-07-21T14:19:40+09:00'
 description: Rust 版 tzf-rs (v2) のベストプラクティスと高度な使用パターン。
 draft: false
-lastmod: '2026-09-14T00:00:00+09:00'
+lastmod: '2026-12-12T00:00:00+09:00'
 seo:
   description: Rust tzf-rs v2 crate のベストプラクティス。DefaultFinder と EmbeddedFinder、cargo feature、GeoJSON エクスポート、v1 からの移行を扱います。
   noindex: false
@@ -19,18 +19,18 @@ weight: 3
 cargo add tzf-rs
 ```
 
-tzf-rs 2.0 は protobuf を使用しません。[`ringsaturn/tzf-dist`](https://github.com/ringsaturn/tzf-dist) が公開する TZF 埋め込みバイナリ形式（`.tzb`）を読み込みます。デフォルトの `bundled` feature は lite ファイル（約 4 MB）を crate 内に含みます。形式そのものについては[埋め込みバイナリ形式]({{< relref "../reference/embedded-binary-format" >}})を参照してください。
+tzf-rs 2.0 は protobuf を使用しません。[`ringsaturn/tzf-dist`](https://github.com/ringsaturn/tzf-dist) が公開する TZF 埋め込みバイナリ形式（`.tzb`）を読み込みます。デフォルトの `bundled` feature は lite ファイル（約 3.5 MB）を crate 内に含みます。形式そのものについては[埋め込みバイナリ形式]({{< relref "../reference/embedded-binary-format" >}})を参照してください。
 
 ## 2 つの Finder
 
 | 型 | データ | ピーク RSS | クエリ（ランダム都市 / 境界都市） |
 | --- | --- | ---: | ---: |
-| `DefaultFinder` | lite `.tzb` をポリゴンに展開、FUZZY 高速パス | 約 47 MiB | 221 ns / 475 ns |
-| `EmbeddedFinder` | lite `.tzb` をインプレースで参照 | 約 10 MiB | 293 ns / 666 ns |
+| `DefaultFinder` | lite `.tzb` をポリゴンに展開、FUZZY 高速パス | 約 40 MiB | 125 ns / 345 ns |
+| `EmbeddedFinder` | lite `.tzb` をインプレースで参照 | 約 9.5 MiB | 280 ns / 665 ns |
 
-[tz-benchmark](https://github.com/ringsaturn/tz-benchmark) の 2026-09-14 スナップショットにおいて、Apple M3 Max で `2026c` データセットを対象に、tzf-dist `0.0.2026-c-tzb2` 上の tzf-rs 2.1.1 を測定した値です。このハーネスにおける Rust ランタイムの下限値は 5.8 MiB です。tzf-rs 2.1 は `EmbeddedFinder` のクエリ走査を書き直し（オープン時の検証、チャンクブロックと端点パリティによるスキップ、グループごとの緯度ストライプ、キーを持つズームレベルに限定したプレインデックス探索）、64 点チャンクのデータに移行しました。結果は変わらず、境界都市の値は 2.0.0 では 4.78 µs でした。
+[tz-benchmark](https://github.com/ringsaturn/tz-benchmark) の 2026-12-12 スナップショットにおいて、Apple M3 Max で `2026f` データセットを対象に、tzf-dist `0.0.2026-f-fix1` 上の tzf-rs 2.3.1 を測定した値です。このハーネスにおける Rust ランタイムの下限値は 5.8 MiB です。tzf-rs 2.1 は `EmbeddedFinder` のクエリ走査を書き直し（オープン時の検証、チャンクブロックと端点パリティによるスキップ、グループごとの緯度ストライプ、キーを持つズームレベルに限定したプレインデックス探索）、64 点チャンクのデータに移行しました。結果は変わらず、境界都市の値は 2.0.0 では 4.78 µs でした。tzf-rs 2.2 と 2.3 は、`DefaultFinder` の FUZZY 参照をズームレベルごとのハッシュ探索からフラットなタイルグリッドに変更しました。tzf-rs 2.1.1 を測定した 2026-09-14 のスナップショットでは、ランダム都市の値は 221 ns でした。
 
-`DefaultFinder::new()` のオープン時間は約 13 ms、`EmbeddedFinder::new()` は約 2 ms です。カウント機能付きアロケータは `EmbeddedFinder` のヒープ保持量を 0.2 MiB と報告します。データは `&'static` の埋め込みスライスで、それに加えてオープン時に構築するチャンクのスキップブロックと緯度ストライプのインデックス（lite で約 100 KB）を保持するためです。`EmbeddedFinder` が該当するのはメモリ制約のある環境で、境界都市の検索時間は `DefaultFinder` の約 1.4 倍です。その他のケースについては [Finder の選択]({{< relref "choosing-a-finder" >}})を参照してください。
+`DefaultFinder::new()` のオープン時間は約 13 ms、`EmbeddedFinder::new()` は約 2 ms です。カウント機能付きアロケータは `EmbeddedFinder` のヒープ保持量を 0.1 MiB と報告します。データは `&'static` の埋め込みスライスで、それに加えてオープン時に構築するチャンクのスキップブロックと緯度ストライプのインデックス（lite で約 100 KB）を保持するためです。`EmbeddedFinder` が該当するのはメモリ制約のある環境で、境界都市の検索時間は `DefaultFinder` の約 1.9 倍です。その他のケースについては [Finder の選択]({{< relref "choosing-a-finder" >}})を参照してください。
 
 ## Finder の再利用
 
@@ -65,6 +65,8 @@ finder.data_version()          // -> &str、例："2026c"
 - `get_tz_name` はファジー優先です。FUZZY タイルプレインデックスが大部分のクエリを point-in-polygon なしで解決します。
 - `get_tz_names` はどちらの Finder でもポリゴンによる厳密な判定を行い、プレインデックスを参照しません。地点が複数のタイムゾーンに属する可能性がある場合に該当します。共有境界上の地点は、接するすべてのポリゴンに属します。
 
+tzf-rs 2.3.0 以降、`DefaultFinder` には `get_tz_index(lng, lat)` もあります。戻り値は `Option<usize>` で、`get_tz_name` の結果の `timezonenames()` 内での位置です。バッチ処理の呼び出し側は名前を 1 回だけ解決し、地点ごとにインデックスを扱います。
+
 ## 独自のバイト列を使用する
 
 ```rust
@@ -87,7 +89,7 @@ let finder = EmbeddedFinder::from_tzb(DATA)?;   // コピーなし。クエリ�
 
 | Feature | デフォルト | 効果 |
 | --- | --- | --- |
-| `bundled` | 有効 | tzf-dist の lite `.tzb`（約 4 MB）を埋め込み、`new()` を有効化します |
+| `bundled` | 有効 | tzf-dist の lite `.tzb`（約 3.5 MB）を埋め込み、`new()` を有効化します |
 | `clap` | 有効 | `tzf` CLI バイナリをビルドします |
 | `full` | 無効 | git 限定の完全精度 `.tzb`（約 14 MB）。`new_full()` を有効化します |
 | `export-geojson` | 無効 | GeoJSON エクスポートのメソッド |

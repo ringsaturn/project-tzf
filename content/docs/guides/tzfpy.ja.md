@@ -2,7 +2,7 @@
 date: '2025-07-21T12:06:56+09:00'
 description: tzfpy 2.0 のベストプラクティスと統合パターン。API の構成、日時変換、バッチ処理、GeoJSON エクスポート、Web API を扱います。
 draft: false
-lastmod: '2026-09-14T00:00:00+09:00'
+lastmod: '2026-12-12T00:00:00+09:00'
 seo:
   description: tzfpy 2.0 のベストプラクティス。6 つのモジュール関数、日時変換、Pandas/Polars/NumPy を使ったバッチ処理、GeoJSON エクスポート、FastAPI 統合を扱います。
   noindex: false
@@ -17,12 +17,13 @@ tzfpy は IANA タイムゾーン名の文字列を返します。このセク�
 
 ## API の構成
 
-tzfpy 2.0 は tzf-rs 2.0 に対する [PyO3](https://pyo3.rs/) バインディングであり、tzf-rs は `.tzb` 埋め込みバイナリ形式を読み込みます。公開されているのは、プロセスグローバルな 1 つの Finder に対する 6 つのモジュールレベル関数です。構築するクラスはありません。
+tzfpy 2 は tzf-rs 2 に対する [PyO3](https://pyo3.rs/) バインディングであり、tzf-rs は `.tzb` 埋め込みバイナリ形式を読み込みます。tzfpy 2.2.0 は tzf-rs 2.3.1 をバインドします。公開されているのは、プロセスグローバルな 1 つの Finder に対する 7 つのモジュールレベル関数です。構築するクラスはありません。
 
 ```python
 from tzfpy import (
     get_tz,                  # (lng, lat) -> str        最初の一致、ファジー優先
     get_tzs,                 # (lng, lat) -> list[str]  すべての一致、ポリゴンで厳密に判定
+    get_tz_batch,            # (lngs, lats) -> list[str]  各ペアに対する get_tz、2.2.0 以降
     timezonenames,           # () -> list[str]
     data_version,            # () -> str、例："2026c"
     get_tz_polygon_geojson,  # (name) -> str  境界ポリゴンを GeoJSON で返す
@@ -39,7 +40,7 @@ from tzfpy import (
 
 Finder は初回使用時に遅延構築されます。アプリケーションの起動時に `_ = get_tz(0, 0)` のような呼び出しを行うと、そのコストが最初のリクエストの外に移ります。
 
-Python 3.10 以降が必要です。wheel は 3.10 以降の `abi3` です。
+tzfpy 2.2 には Python 3.11 以降が必要です。wheel は 3.11 以降の `abi3` です。Python 3.10 をサポートするのは tzfpy 2.1.x までです。
 
 ### どちらのクエリを呼ぶか
 
@@ -47,11 +48,13 @@ Python 3.10 以降が必要です。wheel は 3.10 以降の `abi3` です。
 
 ### 対象範囲
 
-PyPI の wheel は 1 つのデフォルト Finder を通じて lite データセットを公開します。lite データセットに対するインプレースの低メモリ Finder は Go と Rust で利用できます。完全精度の検索は実験的な `+full` wheel として提供され、プレリリースタグ（これまでに 2.1.0b1 と 2.1.0b2）から tzfpy 独自のインデックスと GitHub Releases にのみ公開されます。PyPI には公開されません。
+PyPI の wheel は 1 つのデフォルト Finder を通じて lite データセットを公開します。lite データセットに対するインプレースの低メモリ Finder は Go と Rust で利用できます。完全精度の検索は実験的な `+full` wheel として提供され、タグ付きリリースごとに tzfpy 独自のインデックスと GitHub Releases に公開されます。PyPI には公開されません。
 
 ```bash
-pip install --pre tzfpy --index-url https://ringsaturn.github.io/tzfpy/full/simple/
+pip install tzfpy --index-url https://ringsaturn.github.io/tzfpy/full/simple/
 ```
+
+pip と uv は、既定で最新の安定版の `+full` wheel を選びます。`--pre` を付けると、より新しいプレリリースを選びます。
 
 `+full` ビルドは tzf-rs の `EmbeddedFinder` で `full.tzb` を参照するため、lite wheel より保持するメモリが少なく、境界付近の地点には簡略化前の境界データで回答します。インポート名と API は同じで、`importlib.metadata.version("tzfpy")` の末尾が `+full` になります。Apple M3 Max（CPython 3.14）で citiespy の全 154,694 都市を対象に、tzfpy 2.1.0b2 を測定した値は次の通りです。
 
@@ -144,6 +147,18 @@ print(now)
 ## データフレームを使ったバッチ処理
 
 大量の座標からタイムゾーンへ変換する場合は、行ごとのループを避け、ベクトル化された操作を使用してください。
+
+### `get_tz_batch`
+
+tzfpy 2.2.0 以降、`get_tz_batch(lngs, lats)` は各 `(lngs[i], lats[i])` のペアに対する `get_tz` の結果を返し、検索中は GIL を解放します。float64 のバッファ（numpy の `float64` 配列、`array.array("d")`）または浮動小数点数のシーケンスを受け取り、2 つの長さが異なる場合は `ValueError` を送出します。numpy は依存関係ではありません。
+
+```python
+>>> from tzfpy import get_tz_batch
+>>> get_tz_batch([116.3883, 2.3522], [39.9289, 48.8566])
+['Asia/Shanghai', 'Europe/Paris']
+```
+
+lite wheel で 100,000 件の世界都市を対象にした場合（メンテナが Apple M シリーズのマシンで測定）、`get_tz` を Python のループで呼ぶと 1 点あたり約 190 ns、`get_tz_batch` はリストで約 120 ns、numpy 配列で約 105 ns です。以下の例は `get_tz_batch` の追加より前に書かれたもので、行ごとに `get_tz` を呼び出します。
 
 ### Pandas + NumPy
 
@@ -257,6 +272,8 @@ NumPy: 0.335s
 
 どちらのエクスポート関数もシリアライズ済みの GeoJSON 文字列を返します。`get_tz_polygon_geojson` はタイムゾーンの境界を返します。`get_tz_index_geojson` は、そのタイムゾーンを指す FUZZY プレインデックスタイルのバウンディング矩形を返します。これは `get_tz` が point-in-polygon にフォールバックせずプレインデックスから応答する領域です。
 
+tzfpy 2.2.0 以降、`get_tz_polygon_geojson` は検索で実際に使われる座標、つまり 1e-5° グリッド上の格納値を返します。それ以前のリリースは座標を `f32` に狭めていたため、エクスポートされる頂点はほぼすべて異なり、lite データでは最大で約 0.56 m の差があります。
+
 ```python
 from tzfpy import get_tz, get_tz_index_geojson, get_tz_polygon_geojson
 
@@ -283,7 +300,7 @@ with open("tz_nyc_index.geojson", "w") as f:
 | 内部の `.unwrap()` で例外を送出していた GeoJSON ヘルパー | `get_tz_polygon_geojson` / `get_tz_index_geojson`。一致しない場合は `ValueError` を送出します |
 | — | 追加：プレインデックスのカバー範囲を返す `get_tz_index_geojson` |
 
-内部の変更点は次の通りです。protobuf の削除により wheel は 4.31 MB から 2.76 MB に、Finder の初期化は 68 ms から 15 ms になり、クエリレイテンシは変わりませんでした（v2 への切り替えコミットでメンテナが測定）。[tz-benchmark](https://github.com/ringsaturn/tz-benchmark) の 2026-09-14 スナップショット（Apple M3 Max、tzfpy 2.1.0b2）では、lite wheel のロード後の常駐セットは 60.2 MiB、インタプリタの下限値は 22.4 MiB、ランダム都市検索の中央値は 625 ns です。`+full` wheel は 38.2 MiB と 667 ns です。
+内部の変更点は次の通りです。protobuf の削除により wheel は 4.31 MB から 2.76 MB に、Finder の初期化は 68 ms から 15 ms になり、クエリレイテンシは変わりませんでした（v2 への切り替えコミットでメンテナが測定）。[tz-benchmark](https://github.com/ringsaturn/tz-benchmark) の 2026-12-12 スナップショット（Apple M3 Max、tzfpy 2.2.0）では、lite wheel のロード後の常駐セットは 56.2 MiB、インタプリタの下限値は 22.4 MiB、ランダム都市検索の中央値は 500 ns です。`+full` wheel は 37.3 MiB と 667 ns です。
 
 v1 系列（tzfpy 1.3.x）は引き続き利用でき、最後のデータリリースで凍結されます。v2 のセットが公開された時点で tzf-dist は protobuf の成果物の配布を終了するためです。
 

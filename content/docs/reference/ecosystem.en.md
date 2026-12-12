@@ -2,7 +2,7 @@
 date: '2025-07-19T11:25:25+09:00'
 description: Five-layer architecture showing how timezone boundary data flows from source to every language implementation.
 draft: false
-lastmod: '2026-09-14T00:00:00+09:00'
+lastmod: '2026-12-12T00:00:00+09:00'
 seo:
   description: 'The five-layer tzf ecosystem: from evansiroky/timezone-boundary-builder GeoJSON through processing, distribution via tzf-dist, language implementations, and applications.'
   noindex: false
@@ -95,8 +95,8 @@ graph TD
   [TZF embedded binary format]({{< relref "embedded-binary-format" >}}),
   distributed as a Go module and Rust crate
   - [ringsaturn/tzf-dist](https://github.com/ringsaturn/tzf-dist)
-  - Files: `lite.tzb` (~4 MB, topology-simplified, transport profile),
-    `lite.tzm` (~10 MB, the same data as a memory image),
+  - Files: `lite.tzb` (~3.5 MB, topology-simplified, transport profile),
+    `lite.tzm` (~9 MB, the same data as a memory image),
     `full.tzb` (~14 MB, full precision) — all three carry the FUZZY tile
     preindex and the same `data_version`
   - The crates.io package carries `lite.tzb` only; `full.tzb` is git-only for
@@ -122,6 +122,9 @@ the v2 `.tzb` artifacts; tzf-wasm 2.0.0 builds on tzf-rs 2.0.0, and tzf-swift
 2.0.0 is a protobuf-free port over `lite.tzb`. On 2026-09-14, tzf v2.1.1, tzf-rs
 2.1.1 and the tzfpy 2.1.0b2 pre-release moved to tzf-dist `v0.0.2026-c-tzb2`
 (the same `2026c` data at 64-point chunks); tzf-wasm and tzf-swift stay on
-2.0.0. tzf-rb is maintained independently by
+2.0.0. On 2026-12-11, tzf v2.3.1, tzf-rs 2.3.1, tzfpy 2.2.0 and tzf-wasm 2.0.3
+moved to tzf-dist `v0.0.2026-f-fix1`, the `2026f` data built again with a
+corrected pipeline; tzf-swift is at 2.0.3 on `v0.0.2026-f`. tzf-rb is
+maintained independently by
 [HarlemSquirrel](https://github.com/HarlemSquirrel) and currently builds on the
 v1 line.

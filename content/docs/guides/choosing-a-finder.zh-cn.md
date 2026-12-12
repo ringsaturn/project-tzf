@@ -2,7 +2,7 @@
 date: '2026-09-10T00:00:00+09:00'
 description: tzf v2 各个查找器的内存、延迟和加载耗时数据，以及容器、嵌入式目标和受配额限制的 Pod 的部署方式。
 draft: false
-lastmod: '2026-09-14T00:00:00+09:00'
+lastmod: '2026-12-12T00:00:00+09:00'
 seo:
   description: tzf v2 部署指南：查找器对照表（内存、延迟、加载耗时）、无文件系统与 mmap 方案、cgroup 配额 Pod、tzb2tzm 转码及分发体积。
   noindex: false
@@ -20,8 +20,8 @@ tzf v2 的每个查找器都基于同一份数据集作答，区别在于常驻�
 | 场景 | Go | Rust | Python |
 | --- | --- | --- | --- |
 | 后端服务，常规容器 | `NewDefaultFinder()` | `DefaultFinder::new()` | `get_tz()`（模块本身即为共享的默认查找器） |
-| 内存为数十 MB，或没有文件系统 | `NewEmbeddedFinder()` | `EmbeddedFinder::new()` | 原地查询 `full.tzb` 的 `+full` 预发布 wheel（实验性） |
-| 边界 ~111 m 以内需要精确结果 | `NewFullFinder()` | `DefaultFinder::new_full()`（仅 git 提供的 `full` feature） | tzfpy 自有索引发布的 `+full` 预发布 wheel（实验性） |
+| 内存为数十 MB，或没有文件系统 | `NewEmbeddedFinder()` | `EmbeddedFinder::new()` | 原地查询 `full.tzb` 的 `+full` wheel（实验性） |
+| 边界 ~111 m 以内需要精确结果 | `NewFullFinder()` | `DefaultFinder::new_full()`（仅 git 提供的 `full` feature） | tzfpy 自有索引发布的 `+full` wheel（实验性） |
 | 自行从磁盘或对象存储读取的字节 | `NewFinderFromTZB` / `NewFinderFromTZM` | `DefaultFinder::from_tzb` / `EmbeddedFinder::from_tzb` | 不提供 |
 
 ## 部署对照表
@@ -80,7 +80,7 @@ Pod 的 CPU 配额不足一核，且启动延迟受 SLO 约束时，可选方案
 
 ## 本地生成 `.tzm`
 
-`tzf-dist` 分发 `lite.tzm`，因为 `NewDefaultFinder()` 需要读取它。仓库不分发 `full.tzm`：该文件为 63.6 MB，而 `full.tzb` 为 15.26 MB。M profile 在使用它的主机上生成。
+`tzf-dist` 分发 `lite.tzm`，因为 `NewDefaultFinder()` 需要读取它。仓库不分发 `full.tzm`：该文件为 67.6 MB，而 `full.tzb` 为 14.17 MB（tzf-dist `v0.0.2026-f-fix1`）。M profile 在使用它的主机上生成。
 
 转换过程不涉及 protobuf，输出与从源数据直接编码 M profile 的结果逐字节相同：
 
@@ -94,12 +94,12 @@ go run github.com/ringsaturn/tzf/v2/cmd/tzb2tzm@latest -o full.tzm full.tzb
 
 | 分发渠道 | 包含内容 | 体积 |
 | --- | --- | --- |
-| Go 模块（`tzf-dist`） | `lite.tzb` + `lite.tzm` + `full.tzb` | 压缩后 2.93 + 8.51 + 12.66 MB，合计约 24.1 MB |
-| Rust crate（crates.io） | 仅 `lite.tzb` | ~4 MB |
-| Rust crate（git，`full` feature） | `full.tzb` | ~15 MB |
-| Python wheel（`tzfpy`） | 扩展模块内的 `lite.tzb` | PyPI 上的 2.0.0 为 2.76 MB，2.1.0b2 预发布版为 3.0 MB（v1 为 4.31 MB） |
+| Go 模块（`tzf-dist`） | `lite.tzb` + `lite.tzm` + `full.tzb` | 压缩后 2.37 + 7.63 + 11.82 MB，合计约 21.8 MB |
+| Rust crate（crates.io） | 仅 `lite.tzb` | ~3.5 MB |
+| Rust crate（git，`full` feature） | `full.tzb` | ~14 MB |
+| Python wheel（`tzfpy`） | 扩展模块内的 `lite.tzb` | PyPI 上的 2.2.0 为 2.57 MB（macOS arm64），2.1.2 为 3.0 MB，2.0.0 为 2.76 MB（v1 为 4.31 MB） |
 
-Go 模块这一组比 v1 的 protobuf 组合（压缩后约 16 MB）大约 8 MB，因为它同时携带 lite 数据集的两种 profile，且自 `v0.0.2026-c-tzb2` 起使用 64 点 chunk。Python wheel 比 v1 小，是因为移除了 protobuf 解码路径。
+Go 和 Rust 两行对应 tzf-dist `v0.0.2026-f-fix1`。Go 模块这一组比 v1 的 protobuf 组合（压缩后约 16 MB）大约 6 MB，因为它同时携带 lite 数据集的两种 profile，且自 `v0.0.2026-c-tzb2` 起使用 64 点 chunk；在 `v0.0.2026-c-tzb2` 中合计约 24.1 MB。Python wheel 比 v1 小，是因为移除了 protobuf 解码路径。
 
 ## 多结果 API 的适用场景
 
@@ -114,6 +114,6 @@ Go 模块这一组比 v1 的 protobuf 组合（压缩后约 16 MB）大约 8 MB�
 
 ## 与完整数据集的精度差异
 
-lite 数据集经过 epsilon 为 0.001 度的拓扑感知 Douglas-Peucker 简化，边界位移上限约为 111 m。在 2026-09-14 快照中，lite 查找器对 154,694 个世界城市的查询结果与完整精度基准相比有 1 处不一致（0.0006%），且该结果对应的 UTC 偏移量相同。
+lite 数据集经过 epsilon 为 0.001 度的拓扑感知 Douglas-Peucker 简化，边界位移上限约为 111 m。在 2026-12-12 快照中，lite 查找器对 170,540 个世界城市的查询结果与完整精度基准相比有 2 处不一致（0.0012%），其中 1 处对应的 UTC 偏移量相同。
 
 查询点可能落在边界 ~111 m 以内且需要精确名称时适用完整数据集，例如地理围栏、计费或司法辖区判定。实测位移数据见[常见问题]({{< relref "faq#is-tzf-100-accurate" >}})。

@@ -2,7 +2,7 @@
 date: '2025-07-21T12:06:56+09:00'
 description: tzfpy 2.0 的最佳实践和集成模式：API 接口、日期时间转换、批处理、GeoJSON 导出及 Web API。
 draft: false
-lastmod: '2026-09-14T00:00:00+09:00'
+lastmod: '2026-12-12T00:00:00+09:00'
 seo:
   description: tzfpy 2.0 最佳实践：六个模块级函数、日期时间转换、使用 Pandas/Polars/NumPy 进行批处理、GeoJSON 导出以及 FastAPI 集成。
   noindex: false
@@ -17,12 +17,13 @@ tzfpy 返回一个 IANA 时区名称字符串。本节介绍如何在常见的 P
 
 ## API 接口
 
-tzfpy 2.0 是 tzf-rs 2.0 的 [PyO3](https://pyo3.rs/) 绑定，后者读取 `.tzb` 嵌入式二进制格式。公开接口是六个模块级函数，共用一个进程级全局查找器，没有需要构造的类：
+tzfpy 2 是 tzf-rs 2 的 [PyO3](https://pyo3.rs/) 绑定，后者读取 `.tzb` 嵌入式二进制格式；tzfpy 2.2.0 绑定 tzf-rs 2.3.1。公开接口是七个模块级函数，共用一个进程级全局查找器，没有需要构造的类：
 
 ```python
 from tzfpy import (
     get_tz,                  # (lng, lat) -> str        第一个匹配项，预索引优先
     get_tzs,                 # (lng, lat) -> list[str]  全部匹配项，多边形精确
+    get_tz_batch,            # (lngs, lats) -> list[str]  对每一对坐标调用 get_tz，2.2.0 起提供
     timezonenames,           # () -> list[str]
     data_version,            # () -> str，例如 "2026c"
     get_tz_polygon_geojson,  # (name) -> str  以 GeoJSON 表示的边界多边形
@@ -39,7 +40,7 @@ from tzfpy import (
 
 查找器在首次使用时惰性构建。在应用启动阶段调用一次 `_ = get_tz(0, 0)`，可以把这部分开销移出首个请求。
 
-需要 Python 3.10 或更高版本；wheel 为 3.10 起的 `abi3`。
+tzfpy 2.2 需要 Python 3.11 或更高版本；wheel 为 3.11 起的 `abi3`。tzfpy 2.1.x 是最后一个支持 Python 3.10 的系列。
 
 ### 查询函数的选择
 
@@ -47,11 +48,13 @@ from tzfpy import (
 
 ### 适用范围
 
-PyPI 上的 wheel 通过单个默认查找器提供 lite 数据集；针对 lite 数据集的原地低内存查找器在 Go 和 Rust 中提供。完整精度查询以实验性的 `+full` wheel 形式发布，只从预发布 tag（目前为 2.1.0b1 和 2.1.0b2）发布到 tzfpy 自有索引和 GitHub Releases，不发布到 PyPI：
+PyPI 上的 wheel 通过单个默认查找器提供 lite 数据集；针对 lite 数据集的原地低内存查找器在 Go 和 Rust 中提供。完整精度查询以实验性的 `+full` wheel 形式发布，每个 tag 都会发布到 tzfpy 自有索引和 GitHub Releases，不发布到 PyPI：
 
 ```bash
-pip install --pre tzfpy --index-url https://ringsaturn.github.io/tzfpy/full/simple/
+pip install tzfpy --index-url https://ringsaturn.github.io/tzfpy/full/simple/
 ```
+
+pip 和 uv 默认取最新的稳定版 `+full` wheel；加 `--pre` 可取更新的预发布版。
 
 `+full` 构建用 tzf-rs 的 `EmbeddedFinder` 原地查询 `full.tzb`，因此占用内存少于 lite wheel，并按未简化的边界数据回答边界附近的点。导入名和 API 相同，`importlib.metadata.version("tzfpy")` 以 `+full` 结尾。在 Apple M3 Max（CPython 3.14）上对 citiespy 全部 154,694 个城市测得的 tzfpy 2.1.0b2 数值如下：
 
@@ -144,6 +147,18 @@ print(now)
 ## 使用数据框进行批处理
 
 对于批量坐标转时区转换，请使用向量化操作而不是逐行循环。
+
+### `get_tz_batch`
+
+自 tzfpy 2.2.0 起，`get_tz_batch(lngs, lats)` 对每一对 `(lngs[i], lats[i])` 返回 `get_tz` 的结果，查询期间释放 GIL。它接受 float64 缓冲区（numpy 的 `float64` 数组、`array.array("d")`）或普通的浮点数序列，两个参数长度不同时抛出 `ValueError`。numpy 不是依赖项。
+
+```python
+>>> from tzfpy import get_tz_batch
+>>> get_tz_batch([116.3883, 2.3522], [39.9289, 48.8566])
+['Asia/Shanghai', 'Europe/Paris']
+```
+
+在 100,000 个世界城市上使用 lite wheel（由维护者在 Apple M 系列机器上测得），用 Python 循环调用 `get_tz` 每个点约 190 ns，`get_tz_batch` 传入列表时约 120 ns，传入 numpy 数组时约 105 ns。下面的示例写于 `get_tz_batch` 加入之前，仍按行调用 `get_tz`。
 
 ### Pandas + NumPy
 
@@ -257,6 +272,8 @@ NumPy: 0.335s
 
 两个导出函数都返回序列化后的 GeoJSON 字符串。`get_tz_polygon_geojson` 返回该时区的边界；`get_tz_index_geojson` 返回命名该时区的 FUZZY 预索引瓦片的包围矩形，即 `get_tz` 直接由预索引作答、无需回退到点在多边形内判定的区域。
 
+自 tzfpy 2.2.0 起，`get_tz_polygon_geojson` 返回查询实际使用的坐标，即存储在 1e-5° 网格上的值。更早的版本会先把坐标收窄为 `f32`，因此两者导出的顶点几乎全部不同，在 lite 数据上最多相差约 0.56 m。
+
 ```python
 from tzfpy import get_tz, get_tz_index_geojson, get_tz_polygon_geojson
 
@@ -283,7 +300,7 @@ with open("tz_nyc_index.geojson", "w") as f:
 | 内部 `.unwrap()` 抛错的 GeoJSON 辅助函数 | `get_tz_polygon_geojson` / `get_tz_index_geojson`，未命中时抛出 `ValueError` |
 | — | 新增：`get_tz_index_geojson`，用于查看预索引覆盖范围 |
 
-底层的变化：移除 protobuf 后，wheel 从 4.31 MB 降到 2.76 MB，查找器初始化从 68 ms 降到 15 ms，查询延迟不变（由维护者在 v2 切换提交上测得）。在 [tz-benchmark](https://github.com/ringsaturn/tz-benchmark) 的 2026-09-14 快照中（Apple M3 Max，tzfpy 2.1.0b2），lite wheel 加载后的常驻内存为 60.2 MiB，解释器基线为 22.4 MiB，随机城市查询的中位延迟为 625 ns；`+full` wheel 为 38.2 MiB 和 667 ns。
+底层的变化：移除 protobuf 后，wheel 从 4.31 MB 降到 2.76 MB，查找器初始化从 68 ms 降到 15 ms，查询延迟不变（由维护者在 v2 切换提交上测得）。在 [tz-benchmark](https://github.com/ringsaturn/tz-benchmark) 的 2026-12-12 快照中（Apple M3 Max，tzfpy 2.2.0），lite wheel 加载后的常驻内存为 56.2 MiB，解释器基线为 22.4 MiB，随机城市查询的中位延迟为 500 ns；`+full` wheel 为 37.3 MiB 和 667 ns。
 
 v1 系列（tzfpy 1.3.x）仍然可用，并冻结在最后一个数据版本上，因为 v2 产物发布后 tzf-dist 不再发布 protobuf 产物。
 

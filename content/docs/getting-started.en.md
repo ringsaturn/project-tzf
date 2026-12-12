@@ -2,7 +2,7 @@
 date: '2025-07-19T12:19:49+09:00'
 description: Install and use Project tzf in your preferred programming language — Go, Rust, Python, Swift, Ruby, Wasm, and more.
 draft: false
-lastmod: '2026-09-14T00:00:00+09:00'
+lastmod: '2026-12-12T00:00:00+09:00'
 seo:
   description: Install and run timezone lookup from GPS coordinates in Go, Rust, Python, Swift, Ruby, WebAssembly, or via HTTP API.
   title: Getting Started — Project tzf
@@ -110,12 +110,12 @@ fn main() {
 }
 ```
 
-tzf-rs 2.1 ships two finders: `DefaultFinder` (the default, ~47 MiB peak RSS,
-221 ns per random-city lookup) and `EmbeddedFinder`, which queries the embedded
-file in place at ~10 MiB, 293 ns per random-city lookup and 666 ns on border
+tzf-rs ships two finders: `DefaultFinder` (the default, ~40 MiB peak RSS,
+125 ns per random-city lookup) and `EmbeddedFinder`, which queries the embedded
+file in place at ~9.5 MiB, 280 ns per random-city lookup and 665 ns on border
 cities. Both are measured in the
-[tz-benchmark](https://github.com/ringsaturn/tz-benchmark) 2026-09-14 snapshot on
-an Apple M3 Max against the `2026c` dataset, tzf-rs 2.1.1.
+[tz-benchmark](https://github.com/ringsaturn/tz-benchmark) 2026-12-12 snapshot on
+an Apple M3 Max against the `2026f` dataset, tzf-rs 2.3.1.
 
 <details>
 <summary>Full-precision support</summary>
@@ -165,10 +165,12 @@ conda install -c conda-forge tzfpy
 ['Asia/Shanghai', 'Asia/Urumqi']
 ```
 
-tzfpy 2.0 requires Python 3.10 or newer and binds tzf-rs 2.0. It also exposes
-`timezonenames()`, `data_version()`, `get_tz_polygon_geojson(name)`, and
-`get_tz_index_geojson(name)`. Full-precision mode ships as experimental `+full`
-pre-release wheels on tzfpy's own index, not on PyPI; see the
+tzfpy 2.2 requires Python 3.11 or newer and binds tzf-rs 2.3; tzfpy 2.1.x is
+the last line that supports Python 3.10. It also exposes
+`get_tz_batch(lngs, lats)`, `timezonenames()`, `data_version()`,
+`get_tz_polygon_geojson(name)`, and `get_tz_index_geojson(name)`.
+Full-precision mode ships as experimental `+full` wheels on tzfpy's own index,
+not on PyPI; see the
 [Python guide]({{< relref "guides/tzfpy#scope" >}}).
 
 ## Swift
@@ -247,7 +249,7 @@ TZF.tz_names(40.74771675713742, -73.99350390136448)
     <meta charset="UTF-8" />
     <title>tzf-wasm Example</title>
     <script type="module">
-      import init, { WasmFinder } from "https://www.unpkg.com/tzf-wasm@2.0.0/tzf_wasm.js";
+      import init, { WasmFinder } from "https://www.unpkg.com/tzf-wasm@2.0.3/tzf_wasm.js";
 
       async function loadWasm() {
         await init();

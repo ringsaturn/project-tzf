@@ -2,7 +2,7 @@
 date: '2026-09-10T00:00:00+09:00'
 description: The memory, latency and load-time figures for each tzf v2 finder, with deployment patterns for containers, embedded targets and quota-constrained pods.
 draft: false
-lastmod: '2026-09-14T00:00:00+09:00'
+lastmod: '2026-12-12T00:00:00+09:00'
 seo:
   description: Deployment guide for tzf v2 — the finder matrix (memory vs latency vs load time), no-filesystem and mmap patterns, cgroup-quota pods, tzb2tzm transcoding, and distribution sizes.
   noindex: false
@@ -23,8 +23,8 @@ from them.
 | Situation | Go | Rust | Python |
 | --- | --- | --- | --- |
 | Backend service, ordinary container | `NewDefaultFinder()` | `DefaultFinder::new()` | `get_tz()`; the module holds one shared finder |
-| Tens of MB of RAM, or no filesystem | `NewEmbeddedFinder()` | `EmbeddedFinder::new()` | the `+full` pre-release wheel, which queries `full.tzb` in place (experimental) |
-| Exact answers within ~111 m of a border | `NewFullFinder()` | `DefaultFinder::new_full()` (git-only `full` feature) | the `+full` pre-release wheel from tzfpy's own index (experimental) |
+| Tens of MB of RAM, or no filesystem | `NewEmbeddedFinder()` | `EmbeddedFinder::new()` | the `+full` wheel, which queries `full.tzb` in place (experimental) |
+| Exact answers within ~111 m of a border | `NewFullFinder()` | `DefaultFinder::new_full()` (git-only `full` feature) | the `+full` wheel from tzfpy's own index (experimental) |
 | Caller-supplied bytes from disk or an object store | `NewFinderFromTZB` / `NewFinderFromTZM` | `DefaultFinder::from_tzb` / `EmbeddedFinder::from_tzb` | not available |
 
 ## Deployment matrix
@@ -111,7 +111,8 @@ Query latency does not depend on core count.
 ## Local `.tzm` transcoding
 
 `tzf-dist` publishes `lite.tzm` because `NewDefaultFinder()` reads it. It
-publishes no `full.tzm`: that file is 63.6 MB, against 15.26 MB for `full.tzb`.
+publishes no `full.tzm`: that file is 67.6 MB, against 14.17 MB for `full.tzb`
+(tzf-dist `v0.0.2026-f-fix1`).
 The M profile is generated on the host that uses it.
 
 The conversion runs without protobuf and produces output byte-identical to
@@ -132,15 +133,16 @@ doubles the memory.
 
 | Channel | What ships | Size |
 | --- | --- | --- |
-| Go module (`tzf-dist`) | `lite.tzb` + `lite.tzm` + `full.tzb` | 2.93 + 8.51 + 12.66 MB deflated, ≈24.1 MB total |
-| Rust crate (crates.io) | `lite.tzb` only | ~4 MB |
-| Rust crate (git, `full` feature) | `full.tzb` | ~15 MB |
-| Python wheel (`tzfpy`) | `lite.tzb` inside the extension module | 2.76 MB for 2.0.0 on PyPI, 3.0 MB for the 2.1.0b2 pre-release (v1 was 4.31 MB) |
+| Go module (`tzf-dist`) | `lite.tzb` + `lite.tzm` + `full.tzb` | 2.37 + 7.63 + 11.82 MB deflated, ≈21.8 MB total |
+| Rust crate (crates.io) | `lite.tzb` only | ~3.5 MB |
+| Rust crate (git, `full` feature) | `full.tzb` | ~14 MB |
+| Python wheel (`tzfpy`) | `lite.tzb` inside the extension module | 2.57 MB for 2.2.0 on PyPI (macOS arm64), 3.0 MB for 2.1.2, 2.76 MB for 2.0.0 (v1 was 4.31 MB) |
 
-The Go module set is about 8 MB larger than the v1 protobuf pair (~16 MB
-deflated), because it carries both profiles of the lite dataset and, since
-`v0.0.2026-c-tzb2`, 64-point chunks. The Python wheel is smaller than v1 because
-the protobuf decode path was removed.
+The Go and Rust rows are for tzf-dist `v0.0.2026-f-fix1`. The Go module set
+is about 6 MB larger than the v1 protobuf pair (~16 MB deflated), because it
+carries both profiles of the lite dataset and, since `v0.0.2026-c-tzb2`,
+64-point chunks; it was ≈24.1 MB in `v0.0.2026-c-tzb2`. The Python wheel is
+smaller than v1 because the protobuf decode path was removed.
 
 ## When to use the multi-result API
 
@@ -166,9 +168,9 @@ fuzzy-first, and the difference is larger near borders.
 
 The lite dataset is topology-aware Douglas-Peucker simplified with an epsilon of
 0.001 degrees, which caps boundary displacement at about 111 m. On the
-2026-09-14 snapshot the lite finders answer 154,694 world cities with one
-disagreement (0.0006%) against full-precision ground truth, and that one
-disagreement resolves to the same UTC offset.
+2026-12-12 snapshot the lite finders answer 170,540 world cities with two
+disagreements (0.0012%) against full-precision ground truth, and one of the
+two resolves to the same UTC offset.
 
 The full dataset applies where a query may land within ~111 m of a border and
 the exact name is required, such as geofencing, billing, or jurisdiction

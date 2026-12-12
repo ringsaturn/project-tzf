@@ -2,7 +2,7 @@
 date: '2025-07-21T10:52:43+09:00'
 description: Project tzf development history, from the initial Go implementation through the v2 release in 2026.
 draft: false
-lastmod: '2026-09-14T00:00:00+09:00'
+lastmod: '2026-12-12T00:00:00+09:00'
 seo:
   description: Development timeline for Project tzf, from the first Go release in 2022 through the protobuf-free v2 release in 2026.
   noindex: false
@@ -175,3 +175,56 @@ lite wheels on TestPyPI and GitHub Releases, and the experimental `+full` wheels
 (tzf-rs `EmbeddedFinder` over `full.tzb`) on tzfpy's own index; its edge-city
 median went from 6,250 ns to 1,167 ns. PyPI stays at tzfpy 2.0.0; tzf-wasm and
 tzf-swift stay at 2.0.0.
+
+### 2026-09-17 to 2026-11-01
+
+Three data releases follow upstream: tzf-dist `v0.0.2026-d` on 2026-09-17,
+`v0.0.2026-e` on 2026-10-11 and `v0.0.2026-f` on 2026-11-01. tzf (v2.1.2,
+v2.1.3, v2.1.4), tzf-rs (2.1.2, 2.1.3, 2.1.4) and tzfpy (2.1.0, 2.1.1, 2.1.2)
+take each one up the same day. tzfpy 2.1.0 is the first stable 2.1 release on
+PyPI. tzf-wasm 2.0.1 and 2.0.2 and tzf-swift 2.0.1 and 2.0.2 carry `2026e` and
+`2026f`.
+
+### 2026-11-02
+
+tzf v2.2.0 (2026-11-01) and v2.3.0, with tzf-rs 2.2.0 and 2.3.0 on the same
+dates, change the FUZZY lookup of every finder except the in-place one
+(`NewEmbeddedFinder` in Go, `EmbeddedFinder` in Rust). 2.2.0 probes only the
+zoom levels present in the point's 1° cell. 2.3.0 replaces the map probe per
+zoom level with a flat tile grid: a dense root array and, every two zoom
+levels below it, blocks of 4×4 child nodes, so a lookup is one root read plus
+one read per block level. Answers are unchanged. tzf-rs 2.3.0 also adds
+`DefaultFinder::get_tz_index`, which returns the position of the answer in
+`timezonenames()`. tzf-swift 2.0.3 ports the grid on 2026-11-30.
+
+### 2026-12-11
+
+tzf [#230](https://github.com/ringsaturn/tzf/pull/230),
+[#231](https://github.com/ringsaturn/tzf/pull/231) and
+[#232](https://github.com/ringsaturn/tzf/pull/232) change the data pipeline;
+the query code is unchanged. The simplifier tests each chord against the
+vertices of the other boundaries, after Saalfeld (1999), so boundaries that
+are close together without being shared stay apart. A border that three or
+more rings follow, such as the border of Asia/Urumqi, is simplified and stored
+once. The new `cmd/checkcoverage` reports the regions that no polygon covers
+and the regions that several cover, as polygons, and the data build fails when
+an uncovered region remains.
+
+tzf-dist `v0.0.2026-f-fix1` is the `2026f` release built with that pipeline.
+`v0.0.2026-f` left 63 regions of `lite.tzb` (308,604 m² in total) and 49 of
+`full.tzb` (276,281 m²) outside every polygon, the largest 149,547 m² at 7.5°W
+69.35°S; the new build has none. `lite.tzb` goes from 4,103,666 to 3,539,705
+bytes, `lite.tzm` from 10,296,372 to 8,975,956 and `full.tzb` from 15,409,489
+to 14,174,065. `data_version` stays `2026f`. On 2,000,000 points drawn
+uniformly on the sphere, lookups return the same zone with both builds, for
+the lite and the full data.
+
+tzf v2.3.1, tzf-rs 2.3.1 and tzf-wasm 2.0.3 take up the data the same day.
+tzf-rs 2.3.1 also exports GeoJSON coordinates without narrowing them through
+`f32`. tzfpy 2.2.0, the first stable release on tzf-rs 2.3, adds
+`get_tz_batch` and requires Python 3.11 or newer. tzf-swift stays at 2.0.3 on
+`v0.0.2026-f`. In the 2026-12-12 tz-benchmark snapshot, against the 2026-11-01
+snapshot of the 2.1.4 releases, the Go `NewDefaultFinder` world-cities p50
+goes from 208 ns to 84 ns, the Rust `DefaultFinder` random-city mean from
+225.62 ns to 124.60 ns and the tzfpy median from 666 ns to 500 ns. The
+snapshot covers both the grid of 2.3.0 and the new data.

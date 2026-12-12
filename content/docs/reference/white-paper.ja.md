@@ -2,7 +2,7 @@
 date: '2025-07-21T14:20:56+09:00'
 description: tzf の高性能なタイムゾーン検索を支える実装。トポロジー認識簡略化、共有エッジ重複排除、Polyline エンコーディング、タイルインデックス、YStripes、1°×1° グリッドインデックスを扱います。
 draft: false
-lastmod: '2026-11-17T00:00:00+09:00'
+lastmod: '2026-12-12T00:00:00+09:00'
 seo:
   description: tzf の高速なタイムゾーン検索の実装：トポロジー認識簡略化、共有エッジ重複排除、Polyline エンコーディング、タイルインデックス、YStripes インデックス、1°×1° グリッドインデックス。
   noindex: false
@@ -84,13 +84,13 @@ v2 では、重複排除と簡略化を施したジオメトリとタイルプ�
 
 | ファイル | プロファイル | サイズ | 内容 |
 | --- | --- | ---: | --- |
-| `lite.tzb` | E | 約 4 MB | トポロジー簡略化ジオメトリ、GRID、FUZZY |
-| `lite.tzm` | M | 約 10 MB | 同じデータのジオメトリをクエリ時のレイアウトで格納 |
-| `full.tzb` | E | 約 15 MB | 完全精度ジオメトリ、GRID、FUZZY |
+| `lite.tzb` | E | 約 3.5 MB | トポロジー簡略化ジオメトリ、GRID、FUZZY |
+| `lite.tzm` | M | 約 9 MB | 同じデータのジオメトリをクエリ時のレイアウトで格納 |
+| `full.tzb` | E | 約 14 MB | 完全精度ジオメトリ、GRID、FUZZY |
 
-完全精度データセットは生の表現の約 96 MB から 13.77 MB（256 点チャンク。`v0.0.2026-c-tzb2` 以降の 64 点チャンクでは 15.26 MB）に縮小されました。このサイズであれば、tzf-rs は手動でのファイルダウンロードを求めずにオプションの Cargo feature として提供できます。
+完全精度データセットは生の表現の約 96 MB から 13.77 MB（256 点チャンク。`v0.0.2026-c-tzb2` 以降の 64 点チャンクでは 15.26 MB。いずれも `2026c` データ）に縮小されました。このサイズであれば、tzf-rs は手動でのファイルダウンロードを求めずにオプションの Cargo feature として提供できます。
 
-これらのファイルは [`ringsaturn/tzf-dist`](https://github.com/ringsaturn/tzf-dist) 経由で配布されます。コンテナのレイアウトは[埋め込みバイナリ形式]({{< relref "embedded-binary-format" >}})に記載しています。
+これらのファイルは [`ringsaturn/tzf-dist`](https://github.com/ringsaturn/tzf-dist) 経由で配布されます。表のサイズは `v0.0.2026-f-fix1` のものです。コンテナのレイアウトは[埋め込みバイナリ形式]({{< relref "embedded-binary-format" >}})に記載しています。
 
 ### ステージ 1：トポロジー認識簡略化
 
@@ -162,8 +162,28 @@ message Timezones {
 このトポロジー認識アプローチは 2026 年春に完了しました。その実装は
 [`internal/topology/README.md`](https://github.com/ringsaturn/tzf/blob/v1.1.0/internal/topology/README.md) に文書化されています。
 
-**結果**：ポイント数は 86% 削減され（8 M → 1.09 M ポイント）、共有境界はトポロジー的に一貫します。
-ギャップなし、意図しない重複なし。
+**結果**：ポイント数は 86% 削減され（8 M → 1.09 M ポイント）、共有境界の両側のリングは
+簡略化後も同じ頂点を保持します。
+
+共有されていないが近接している境界は、引き続き 1 本ずつ簡略化されます。
+たとえばドイツとルクセンブルクが共同で管理する国境河川では、両タイムゾーンの
+ポリゴンがそれぞれ対岸まで広がるため、2 本の境界は川幅だけ離れています。
+このような 2 本の線は簡略化後に交差することがあり、交差点の間の領域は
+どのタイムゾーンにも覆われません（TBB 2026f の lite データでは
+6.13°E 50.03°N 付近に 21,899 m²）。
+[tzf#230](https://github.com/ringsaturn/tzf/pull/230) 以降、簡略化処理は RDP の停止条件に検査を 1 つ追加しています。
+これは Saalfeld (1999)
+[Topologically Consistent Line Simplification with the Douglas-Peucker Algorithm](https://doi.org/10.1559/152304099782424901)
+（_Cartography and Geographic Information Science_ 26(1), 7–18）に基づくもので、
+弦と、その弦が置き換える境界区間との間にほかの元データの頂点がない場合にのみ、
+弦を採用します。論文は、入力データがトポロジー編集済みであることを前提としています。
+タイムゾーンデータは OpenStreetMap の境界から組み立てられており、その保証が
+ありません。実装と論文との相違点は
+[`internal/topology/README.md`](https://github.com/ringsaturn/tzf/blob/main/internal/topology/README.md#differences-from-saalfeld-1999)
+に記載しています。
+
+この変更以降、同じプルリクエストで追加した `checkcoverage` で TBB 2026b から 2026f までの
+`lite.tzb` と `full.tzb` を検査した結果、どのポリゴンにも覆われない領域は見つかっていません。
 
 ### ステージ 2：共有エッジ重複排除
 

@@ -2,7 +2,7 @@
 date: '2025-07-21T14:20:56+09:00'
 description: tzf 的高性能时区查询实现，包括拓扑感知简化、共享边去重、Polyline 编码、瓦片索引、YStripes 和 1°×1° 格子索引。
 draft: false
-lastmod: '2026-11-17T00:00:00+09:00'
+lastmod: '2026-12-12T00:00:00+09:00'
 seo:
   description: tzf 快速时区查询的实现方式：拓扑感知简化、共享边去重、Polyline 编码、瓦片索引、YStripes 索引和 1°×1° 格子索引。
   noindex: false
@@ -89,14 +89,14 @@ lite 和完整精度数据集。下文的中间文件名均带有 `combined-with
 
 | 文件 | Profile | 体积 | 内容 |
 | --- | --- | ---: | --- |
-| `lite.tzb` | E | 约 4 MB | 拓扑简化的几何数据、GRID、FUZZY |
-| `lite.tzm` | M | 约 10 MB | 同一份数据，几何数据按查询时的布局存储 |
-| `full.tzb` | E | 约 15 MB | 完整精度几何数据、GRID、FUZZY |
+| `lite.tzb` | E | 约 3.5 MB | 拓扑简化的几何数据、GRID、FUZZY |
+| `lite.tzm` | M | 约 9 MB | 同一份数据，几何数据按查询时的布局存储 |
+| `full.tzb` | E | 约 14 MB | 完整精度几何数据、GRID、FUZZY |
 
-完整精度数据集从原始表示下的约 96 MB 缩减至 13.77 MB（256 点 chunk；`v0.0.2026-c-tzb2` 起的 64 点 chunk 为 15.26 MB），该体积在 tzf-rs 可以作为
+完整精度数据集从原始表示下的约 96 MB 缩减至 13.77 MB（256 点 chunk；`v0.0.2026-c-tzb2` 起的 64 点 chunk 为 15.26 MB，两者均为 `2026c` 数据），该体积在 tzf-rs 可以作为
 可选 Cargo feature 携带的范围内，无需用户手动下载文件。
 
-这些文件通过 [`ringsaturn/tzf-dist`](https://github.com/ringsaturn/tzf-dist) 分发。
+这些文件通过 [`ringsaturn/tzf-dist`](https://github.com/ringsaturn/tzf-dist) 分发。表中体积为 `v0.0.2026-f-fix1` 的数值。
 容器布局的说明见[嵌入式二进制格式]({{< relref "embedded-binary-format" >}})。
 
 ### 第一阶段 - 拓扑感知简化
@@ -170,8 +170,24 @@ message Timezones {
 此拓扑感知方案于 2026 年春季完成。其实现详见
 [`internal/topology/README.md`](https://github.com/ringsaturn/tzf/blob/v1.1.0/internal/topology/README.md)。
 
-**结果**：点数减少 86%（8 M → 1.09 M 点），共享边界保持拓扑一致，
-无间隙，无意外重叠。
+**结果**：点数减少 86%（8 M → 1.09 M 点），共享边界两侧的环在简化后
+保留相同的顶点。
+
+距离很近但不共享的边界仍然逐条简化。例如德国与卢森堡共管的界河，
+两个时区的多边形各自延伸到对岸，两条边界相距一个河宽。这样的两条线
+在简化后可能交叉，交叉点之间的区域不被任何时区覆盖（TBB 2026f 的 lite
+数据中，6.13°E 50.03°N 附近有 21,899 m²）。自
+[tzf#230](https://github.com/ringsaturn/tzf/pull/230) 起，简化器在 RDP 的停止条件中增加一项检验，依据
+Saalfeld (1999)
+[Topologically Consistent Line Simplification with the Douglas-Peucker Algorithm](https://doi.org/10.1559/152304099782424901)
+（_Cartography and Geographic Information Science_ 26(1), 7–18）：
+只有当弦与它所替换的那段边界之间没有其他源顶点时，才接受这条弦。
+论文假设输入数据已经过拓扑编辑。时区数据由 OpenStreetMap
+边界拼合而成，没有这一保证，实现与论文有若干差异，见
+[`internal/topology/README.md`](https://github.com/ringsaturn/tzf/blob/main/internal/topology/README.md#differences-from-saalfeld-1999)。
+
+该改动之后，用同一 PR 中新增的 `checkcoverage` 检查由 TBB 2026b 至 2026f
+构建的 `lite.tzb` 和 `full.tzb`，均未发现不被任何多边形覆盖的区域。
 
 ### 第二阶段 - 共享边去重
 

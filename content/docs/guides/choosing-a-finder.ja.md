@@ -2,7 +2,7 @@
 date: '2026-09-10T00:00:00+09:00'
 description: tzf v2 の各 Finder のメモリ、レイテンシ、ロード時間の実測値と、コンテナ、組み込み環境、CPU クォータ制限下の Pod における配置パターン。
 draft: false
-lastmod: '2026-09-14T00:00:00+09:00'
+lastmod: '2026-12-12T00:00:00+09:00'
 seo:
   description: tzf v2 の配置ガイド。Finder ごとのメモリ・レイテンシ・ロード時間、ファイルシステムなし環境と mmap のパターン、cgroup クォータ下の Pod、tzb2tzm による変換、配布サイズを扱います。
   noindex: false
@@ -20,8 +20,8 @@ tzf v2 のどの Finder も同じデータセットから結果を返します�
 | 状況 | Go | Rust | Python |
 | --- | --- | --- | --- |
 | バックエンドサービス、通常のコンテナ | `NewDefaultFinder()` | `DefaultFinder::new()` | `get_tz()`（モジュール自体が共有のデフォルト Finder） |
-| メモリが数十 MB、またはファイルシステムなし | `NewEmbeddedFinder()` | `EmbeddedFinder::new()` | `full.tzb` をインプレースで参照する `+full` プレリリース wheel（実験的） |
-| 境界から約 111 m 以内で正確な結果が必要 | `NewFullFinder()` | `DefaultFinder::new_full()`（git 限定の `full` feature） | tzfpy 独自のインデックスから配布される `+full` プレリリース wheel（実験的） |
+| メモリが数十 MB、またはファイルシステムなし | `NewEmbeddedFinder()` | `EmbeddedFinder::new()` | `full.tzb` をインプレースで参照する `+full` wheel（実験的） |
+| 境界から約 111 m 以内で正確な結果が必要 | `NewFullFinder()` | `DefaultFinder::new_full()`（git 限定の `full` feature） | tzfpy 独自のインデックスから配布される `+full` wheel（実験的） |
 | ディスクやオブジェクトストレージから読んだ独自のバイト列 | `NewFinderFromTZB` / `NewFinderFromTZM` | `DefaultFinder::from_tzb` / `EmbeddedFinder::from_tzb` | 利用不可 |
 
 ## 配置マトリクス
@@ -80,7 +80,7 @@ Pod の CPU クォータが 1 コア未満で、起動レイテンシが SLO の
 
 ## ローカルでの `.tzm` 変換
 
-`tzf-dist` は `NewDefaultFinder()` が読み込むため `lite.tzm` を配布しています。`full.tzm` は配布していません。このファイルは 63.6 MB であり、`full.tzb` の 15.26 MB と比較すると大きいためです。M プロファイルは、それを使用するホスト上で生成します。
+`tzf-dist` は `NewDefaultFinder()` が読み込むため `lite.tzm` を配布しています。`full.tzm` は配布していません。このファイルは 67.6 MB であり、`full.tzb` の 14.17 MB と比較すると大きいためです（tzf-dist `v0.0.2026-f-fix1`）。M プロファイルは、それを使用するホスト上で生成します。
 
 変換は protobuf を使用せずに実行され、M プロファイルをソースからエンコードした場合とバイト単位で同一の出力を生成します。
 
@@ -94,12 +94,12 @@ go run github.com/ringsaturn/tzf/v2/cmd/tzb2tzm@latest -o full.tzm full.tzb
 
 | 配布経路 | 内容 | サイズ |
 | --- | --- | --- |
-| Go モジュール（`tzf-dist`） | `lite.tzb` + `lite.tzm` + `full.tzb` | deflate 後 2.93 + 8.51 + 12.66 MB、合計約 24.1 MB |
-| Rust crate（crates.io） | `lite.tzb` のみ | 約 4 MB |
-| Rust crate（git、`full` feature） | `full.tzb` | 約 15 MB |
-| Python wheel（`tzfpy`） | 拡張モジュール内の `lite.tzb` | PyPI の 2.0.0 は 2.76 MB、2.1.0b2 プレリリースは 3.0 MB（v1 は 4.31 MB） |
+| Go モジュール（`tzf-dist`） | `lite.tzb` + `lite.tzm` + `full.tzb` | deflate 後 2.37 + 7.63 + 11.82 MB、合計約 21.8 MB |
+| Rust crate（crates.io） | `lite.tzb` のみ | 約 3.5 MB |
+| Rust crate（git、`full` feature） | `full.tzb` | 約 14 MB |
+| Python wheel（`tzfpy`） | 拡張モジュール内の `lite.tzb` | PyPI の 2.2.0 は 2.57 MB（macOS arm64）、2.1.2 は 3.0 MB、2.0.0 は 2.76 MB（v1 は 4.31 MB） |
 
-Go モジュールのセットは v1 の protobuf 2 ファイル構成（deflate 後約 16 MB）より約 8 MB 大きくなっています。lite データセットの両プロファイルを含み、`v0.0.2026-c-tzb2` 以降は 64 点チャンクを使用するためです。Python の wheel は protobuf のデコードパスが削除されたため v1 より小さくなりました。
+Go と Rust の行は tzf-dist `v0.0.2026-f-fix1` の値です。Go モジュールのセットは v1 の protobuf 2 ファイル構成（deflate 後約 16 MB）より約 6 MB 大きくなっています。lite データセットの両プロファイルを含み、`v0.0.2026-c-tzb2` 以降は 64 点チャンクを使用するためです。`v0.0.2026-c-tzb2` では合計約 24.1 MB でした。Python の wheel は protobuf のデコードパスが削除されたため v1 より小さくなりました。
 
 ## 複数結果 API を使用する場面
 
@@ -114,6 +114,6 @@ Go モジュールのセットは v1 の protobuf 2 ファイル構成（deflate
 
 ## full データセットとの精度差
 
-lite データセットは epsilon 0.001 度のトポロジー対応 Douglas-Peucker 簡略化を適用しており、境界の変位は約 111 m に抑えられます。2026-09-14 のスナップショットでは、lite の Finder は 154,694 件の世界都市のうち 1 件（0.0006%）で完全精度の正解データと異なる結果を返し、その 1 件も UTC オフセットは同じでした。
+lite データセットは epsilon 0.001 度のトポロジー対応 Douglas-Peucker 簡略化を適用しており、境界の変位は約 111 m に抑えられます。2026-12-12 のスナップショットでは、lite の Finder は 170,540 件の世界都市のうち 2 件（0.0012%）で完全精度の正解データと異なる結果を返し、そのうち 1 件は UTC オフセットが同じでした。
 
 full データセットが該当するのは、クエリが境界から約 111 m 以内に位置する可能性があり、かつ正確な名前が必要な場合です。ジオフェンス、課金、管轄区域の判定などが含まれます。実測された変位の表は[よくある質問]({{< relref "faq#is-tzf-100-accurate" >}})を参照してください。

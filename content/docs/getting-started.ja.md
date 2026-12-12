@@ -2,7 +2,7 @@
 date: '2025-07-19T12:19:49+09:00'
 description: Go、Rust、Python、Swift、Ruby、Wasm などで Project tzf をインストールして実行する方法。
 draft: false
-lastmod: '2026-09-14T00:00:00+09:00'
+lastmod: '2026-12-12T00:00:00+09:00'
 seo:
   description: Go、Rust、Python、Swift、Ruby、WebAssembly で GPS 座標からタイムゾーンを検索する方法。HTTP API 経由でも利用できます。
   title: 'はじめる - Project tzf'
@@ -109,7 +109,7 @@ fn main() {
 }
 ```
 
-tzf-rs 2.1 は 2 つの Finder を提供します。デフォルトの `DefaultFinder`（ピーク RSS 約 47 MiB、ランダム都市検索 221 ns）と、埋め込みファイルをインプレースで参照する `EmbeddedFinder`（約 10 MiB、ランダム都市検索 293 ns、境界都市 666 ns）です。いずれも [tz-benchmark](https://github.com/ringsaturn/tz-benchmark) の 2026-09-14 スナップショットにおいて、Apple M3 Max で `2026c` データセットを対象に tzf-rs 2.1.1 を測定した値です。
+tzf-rs は 2 つの Finder を提供します。デフォルトの `DefaultFinder`（ピーク RSS 約 40 MiB、ランダム都市検索 125 ns）と、埋め込みファイルをインプレースで参照する `EmbeddedFinder`（約 9.5 MiB、ランダム都市検索 280 ns、境界都市 665 ns）です。いずれも [tz-benchmark](https://github.com/ringsaturn/tz-benchmark) の 2026-12-12 スナップショットにおいて、Apple M3 Max で `2026f` データセットを対象に tzf-rs 2.3.1 を測定した値です。
 
 <details>
 <summary>完全精度サポート</summary>
@@ -159,7 +159,7 @@ conda install -c conda-forge tzfpy
 ['Asia/Shanghai', 'Asia/Urumqi']
 ```
 
-tzfpy 2.0 は Python 3.10 以降が必要で、tzf-rs 2.0 をバインドします。`timezonenames()`、`data_version()`、`get_tz_polygon_geojson(name)`、`get_tz_index_geojson(name)` も公開しています。完全精度モードは実験的な `+full` プレリリース wheel として tzfpy 独自のインデックスで提供され、PyPI には公開されません。[Python ガイド]({{< relref "guides/tzfpy#scope" >}})を参照してください。
+tzfpy 2.2 は Python 3.11 以降が必要で、tzf-rs 2.3 をバインドします。Python 3.10 をサポートするのは tzfpy 2.1.x までです。`get_tz_batch(lngs, lats)`、`timezonenames()`、`data_version()`、`get_tz_polygon_geojson(name)`、`get_tz_index_geojson(name)` も公開しています。完全精度モードは実験的な `+full` wheel として tzfpy 独自のインデックスで提供され、PyPI には公開されません。[Python ガイド]({{< relref "guides/tzfpy#scope" >}})を参照してください。
 
 ## Swift
 
@@ -228,7 +228,7 @@ TZF.tz_names(40.74771675713742, -73.99350390136448)
     <meta charset="UTF-8" />
     <title>tzf-wasm 例</title>
     <script type="module">
-      import init, { WasmFinder } from "https://www.unpkg.com/tzf-wasm@2.0.0/tzf_wasm.js";
+      import init, { WasmFinder } from "https://www.unpkg.com/tzf-wasm@2.0.3/tzf_wasm.js";
 
       async function loadWasm() {
         await init();

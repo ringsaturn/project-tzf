@@ -1,10 +1,10 @@
 {{- /* Radar charts comparing timezone lookup packages (data from
-     https://github.com/ringsaturn/tz-benchmark, snapshot 2026-11-01, local Apple M3 Max run). Latency
+     https://github.com/ringsaturn/tz-benchmark, snapshot 2026-12-12, local Apple M3 Max run). Latency
      is the random-world-cities benchmark, memory is the growth in resident
      memory over the process baseline once the package has loaded (the
-     harness's `delta` column, same basis in every language; go-tz loads its
-     data at package init, so its figure is RSS after load minus the Go
-     runtime floor), and accuracy uses the `cities` wrong rate. Colors follow the site theme via
+     harness's `delta` column, same basis in every language; go-tz 2.2.10
+     loads its data on the first lookup, so its `delta` is on that basis too),
+     and accuracy uses the `cities` wrong rate. Colors follow the site theme via
      the `dark` class hextra sets on <html>. */ -}}
 <div id="tzf-radar" aria-label="Radar charts comparing timezone lookup packages in Go, Python, and Rust">
   <div class="tzr-grid"></div>
@@ -178,21 +178,21 @@
   (() => {
     const grid = document.querySelector("#tzf-radar .tzr-grid");
     const packages = [
-      { language: "Go", name: "tzf Default", tzf: true, latency: 350.0, memory: 39.1, wrong: 0.0012 },
-      { language: "Go", name: "tzf Embedded", tzf: true, latency: 535.8, memory: 4.4, wrong: 0.0012 },
-      { language: "Go", name: "tzf Full", tzf: true, latency: 354.5, memory: 261.2, wrong: 0 },
-      { language: "Go", name: "latlong", tzf: false, latency: 114.2, memory: 2.7, wrong: 0.2703 },
-      { language: "Go", name: "timezonemapper", tzf: false, latency: 102.1, memory: 0.6, wrong: 0.4873 },
-      { language: "Go", name: "localtimezone", tzf: false, latency: 772.0, memory: 21.4, wrong: 0.0393 },
-      { language: "Go", name: "go-tz", tzf: false, latency: 54250, memory: 106.2, wrong: 0.0012 },
-      { language: "Python", name: "tzfpy Default", tzf: true, latency: 745.3946, memory: 38.7, wrong: 0.0012 },
-      { language: "Python", name: "tzfpy +full", tzf: true, latency: 810.5000, memory: 16.2, wrong: 0 },
-      { language: "Python", name: "timezonefinder", tzf: false, latency: 1595.6583, memory: 52.5, wrong: 0 },
-      { language: "Rust", name: "tzf-rs Default", tzf: true, latency: 225.62, memory: 38.5, wrong: 0.0012 },
-      { language: "Rust", name: "tzf-rs Embedded", tzf: true, latency: 350.34, memory: 4.4, wrong: 0.0012 },
-      { language: "Rust", name: "tz-search", tzf: false, latency: 105.09, memory: 3.2, wrong: 0.5342 },
-      { language: "Rust", name: "rtz OSM", tzf: false, latency: 1534.11, memory: 8.8, wrong: 0.0346 },
-      { language: "Rust", name: "rtz NED", tzf: false, latency: 385.84, memory: 5.9, wrong: 17.8521 }
+      { language: "Go", name: "tzf Default", tzf: true, latency: 189.2, memory: 35.5, wrong: 0.0012 },
+      { language: "Go", name: "tzf Embedded", tzf: true, latency: 519.3, memory: 3.8, wrong: 0.0012 },
+      { language: "Go", name: "tzf Full", tzf: true, latency: 200.8, memory: 248.2, wrong: 0 },
+      { language: "Go", name: "latlong", tzf: false, latency: 107.0, memory: 2.6, wrong: 0.2703 },
+      { language: "Go", name: "timezonemapper", tzf: false, latency: 97.23, memory: 0.5, wrong: 0.4873 },
+      { language: "Go", name: "localtimezone", tzf: false, latency: 731.6, memory: 21.3, wrong: 0.0393 },
+      { language: "Go", name: "go-tz", tzf: false, latency: 53992, memory: 107.2, wrong: 0.0012 },
+      { language: "Python", name: "tzfpy Default", tzf: true, latency: 586.1998, memory: 33.9, wrong: 0.0012 },
+      { language: "Python", name: "tzfpy +full", tzf: true, latency: 797.1688, memory: 15.0, wrong: 0 },
+      { language: "Python", name: "timezonefinder", tzf: false, latency: 1505.9423, memory: 52.7, wrong: 0 },
+      { language: "Rust", name: "tzf-rs Default", tzf: true, latency: 124.60, memory: 34.4, wrong: 0.0012 },
+      { language: "Rust", name: "tzf-rs Embedded", tzf: true, latency: 280.10, memory: 3.8, wrong: 0.0012 },
+      { language: "Rust", name: "tz-search", tzf: false, latency: 97.09, memory: 3.2, wrong: 0.5342 },
+      { language: "Rust", name: "rtz OSM", tzf: false, latency: 1505.89, memory: 8.9, wrong: 0.0346 },
+      { language: "Rust", name: "rtz NED", tzf: false, latency: 375.09, memory: 5.9, wrong: 17.8521 }
     ];
 
     const languages = ["Go", "Python", "Rust"];

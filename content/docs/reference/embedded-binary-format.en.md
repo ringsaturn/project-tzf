@@ -2,7 +2,7 @@
 date: '2026-09-10T00:00:00+09:00'
 description: 'Reference for the TZF embedded binary format: file layout, profiles, section types, and lookup semantics for .tzb and .tzm files.'
 draft: false
-lastmod: '2026-09-14T00:00:00+09:00'
+lastmod: '2026-12-12T00:00:00+09:00'
 seo:
   description: The TZF embedded binary format — header, section table, CRC footer, E and M profiles, section types 1 to 14, and the rules for reproducing tzf lookup results.
   noindex: false
@@ -520,9 +520,10 @@ version.
 
 | File | Profile | Size | Backs |
 | --- | --- | ---: | --- |
-| `lite.tzb` | E | 3,973,696 B (~4 MB) | Go `NewEmbeddedFinder`, Rust `EmbeddedFinder` / `DefaultFinder`, tzfpy |
-| `lite.tzm` | M | 10,180,180 B (~10 MB) | Go `NewDefaultFinder` |
-| `full.tzb` | E | 13,765,490 B (~14 MB) | Go `NewFullFinder`, Rust `DefaultFinder::new_full` |
+| `lite.tzb` | E | 3,539,705 B (~3.5 MB) | Go `NewEmbeddedFinder`, Rust `EmbeddedFinder` / `DefaultFinder`, tzfpy |
+| `lite.tzm` | M | 8,975,956 B (~9 MB) | Go `NewDefaultFinder` |
+| `full.tzb` | E | 14,174,065 B (~14 MB) | Go `NewFullFinder`, Rust `DefaultFinder::new_full` |
 
-All three carry a FUZZY section and the same `data_version`. There is no
+Sizes are those of tzf-dist `v0.0.2026-f-fix1` (`2026f` data, 64-point
+chunks). All three carry a FUZZY section and the same `data_version`. There is no
 published `full.tzm`; derive it locally with `cmd/tzb2tzm` when you need it.

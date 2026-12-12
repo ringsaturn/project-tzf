@@ -2,7 +2,7 @@
 date: '2025-07-21T21:09:40+09:00'
 description: tzf エコシステムにおけるプロジェクト固有の用語と概念のリファレンス。
 draft: false
-lastmod: '2026-09-14T00:00:00+09:00'
+lastmod: '2026-12-12T00:00:00+09:00'
 seo:
   description: tzf 固有の用語リファレンス：Finder、.tzb と .tzm のファイル形式、FUZZY プレインデックス、E と M のプロファイル、インプレースと展開のロード方式、ポリゴン簡略化、タイルインデックス、YStripes。
   noindex: false
@@ -96,8 +96,8 @@ M プロファイルの TZF 埋め込みバイナリファイルです。同じ�
 
 | ファイル | プロファイル | サイズ | 用途 |
 | --- | --- | --- | --- |
-| `lite.tzb` | E | 約 4 MB | トポロジー簡略化データ。crates.io と PyPI に含まれる本体 |
-| `lite.tzm` | M | 約 10 MB | 同じデータのメモリイメージ。Go の `NewDefaultFinder` が読み込みます |
+| `lite.tzb` | E | 約 3.5 MB | トポロジー簡略化データ。crates.io と PyPI に含まれる本体 |
+| `lite.tzm` | M | 約 9 MB | 同じデータのメモリイメージ。Go の `NewDefaultFinder` が読み込みます |
 | `full.tzb` | E | 約 14 MB | 完全精度データ。Rust crate では git 限定 |
 
 `full.tzm` は配布されません。完全精度データセットを M のレイアウトに展開すると約 67 MB になるためです。
@@ -137,6 +137,11 @@ v2 の lite データセットは epsilon 0.001 度を使用しており、
 両方のポリゴンに反映します。これにより、簡略化によって新しいギャップや重複が生じるのを防ぎます。
 tzf v1.1.0（2026 年春）で導入。実装詳細：
 [`internal/topology/README.md`](https://github.com/ringsaturn/tzf/blob/v1.1.0/internal/topology/README.md)。
+
+[tzf#230](https://github.com/ringsaturn/tzf/pull/230) 以降は、Saalfeld (1999)
+[Topologically Consistent Line Simplification with the Douglas-Peucker Algorithm](https://doi.org/10.1559/152304099782424901)
+に基づき、各弦をほかの境界の頂点と照合する検査も行います。これにより、
+共有されていないが近接している境界は、簡略化後も交差しません。
 
 ### タイルベースインデックス {#tile-indexing}
 
