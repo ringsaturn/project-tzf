@@ -14,8 +14,8 @@ weight: 1
 ---
 
 The same material is available in longer form as a paper, with the full
-benchmark and accuracy evaluation (PDF, November 2026 revision, covering tzf
-2.1.4 and tzf-dist `2026f`): [English](https://dataset.ringsaturn.me/tzf/paper.pdf), [中文](https://dataset.ringsaturn.me/tzf/paper-zh.pdf).
+benchmark and accuracy evaluation (PDF, December 2026 revision, covering tzf
+2.3.1 and tzf-dist `v0.0.2026-f-fix1`): [English](https://dataset.ringsaturn.me/tzf/paper.pdf), [中文](https://dataset.ringsaturn.me/tzf/paper-zh.pdf).
 
 ## Introduction
 

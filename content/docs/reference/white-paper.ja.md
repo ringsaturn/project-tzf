@@ -14,7 +14,7 @@ weight: 1
 ---
 
 本ページの内容をより詳しくまとめた論文版があり、ベンチマークと精度評価の全体を含みます
-（PDF、2026 年 11 月改訂、tzf 2.1.4 および tzf-dist `2026f` に対応）：[English](https://dataset.ringsaturn.me/tzf/paper.pdf)、[中文](https://dataset.ringsaturn.me/tzf/paper-zh.pdf)。
+（PDF、2026 年 12 月改訂、tzf 2.3.1 および tzf-dist `v0.0.2026-f-fix1` に対応）：[English](https://dataset.ringsaturn.me/tzf/paper.pdf)、[中文](https://dataset.ringsaturn.me/tzf/paper-zh.pdf)。
 
 ## はじめに
 

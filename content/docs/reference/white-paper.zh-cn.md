@@ -13,8 +13,8 @@ toc: true
 weight: 1
 ---
 
-本页内容另有一份篇幅更长的论文版本，包含完整的基准测试与精度评估（PDF，2026 年 11
-月修订，对应 tzf 2.1.4 与 tzf-dist `2026f`）：[中文版](https://dataset.ringsaturn.me/tzf/paper-zh.pdf)、[English](https://dataset.ringsaturn.me/tzf/paper.pdf)。
+本页内容另有一份篇幅更长的论文版本，包含完整的基准测试与精度评估（PDF，2026 年 12
+月修订，对应 tzf 2.3.1 与 tzf-dist `v0.0.2026-f-fix1`）：[中文版](https://dataset.ringsaturn.me/tzf/paper-zh.pdf)、[English](https://dataset.ringsaturn.me/tzf/paper.pdf)。
 
 ## 引言
 
